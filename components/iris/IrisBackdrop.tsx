@@ -23,8 +23,9 @@ export const PUPIL_Y = 0.48;
 const BASE_PUPIL = 0.17;
 const FLOOR = 0.6;
 
-export default function IrisBackdrop({ override = null }: { override?: IrisOverride }) {
+export default function IrisBackdrop({ override = null, fadeBelowHero = false }: { override?: IrisOverride; fadeBelowHero?: boolean }) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const shadeRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -46,6 +47,7 @@ export default function IrisBackdrop({ override = null }: { override?: IrisOverr
     let visible = !document.hidden;
     let onScreen = true;
     let dead = false;
+    let covered = false; // fully shaded below the hero → stop rendering
 
     // render resolution
     let dprBase = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -254,7 +256,7 @@ export default function IrisBackdrop({ override = null }: { override?: IrisOverr
     }
 
     function play() {
-      if (dead || reduce || !gl || running || !visible || !onScreen) return;
+      if (dead || reduce || !gl || running || !visible || !onScreen || covered) return;
       running = true;
       last = performance.now();
       raf = requestAnimationFrame(frame);
@@ -285,6 +287,17 @@ export default function IrisBackdrop({ override = null }: { override?: IrisOverr
     const onScroll = () => {
       const max = Math.max(1, document.documentElement.scrollHeight - H());
       scrollTarget = Math.min(1, Math.max(0, window.scrollY / max));
+      if (fadeBelowHero && shadeRef.current) {
+        // matte black below the hero: the iris fades out over the first screen
+        const shade = Math.min(1, Math.max(0, (window.scrollY - H() * 0.25) / (H() * 0.8)));
+        shadeRef.current.style.opacity = String(shade);
+        const nowCovered = shade >= 0.999;
+        if (nowCovered !== covered) {
+          covered = nowCovered;
+          if (covered) pause();
+          else play();
+        }
+      }
     };
     const onResize = () => {
       resize();
@@ -406,7 +419,7 @@ export default function IrisBackdrop({ override = null }: { override?: IrisOverr
       }
       gl?.getExtension("WEBGL_lose_context")?.loseContext();
     };
-  }, [override]);
+  }, [override, fadeBelowHero]);
 
   return (
     <div ref={rootRef} aria-hidden className="iris-root pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-ink">
@@ -415,6 +428,7 @@ export default function IrisBackdrop({ override = null }: { override?: IrisOverr
       {/* readability: dark on the left where the copy sits, clear by 60% */}
       <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(5,5,5,0.6)_0%,rgba(5,5,5,0.45)_30%,rgba(5,5,5,0)_60%)]" />
       <div className="absolute inset-0 bg-ink/30 md:hidden" />
+      {fadeBelowHero && <div ref={shadeRef} className="absolute inset-0 bg-[#070708]" style={{ opacity: 0 }} />}
     </div>
   );
 }
