@@ -271,17 +271,6 @@
     border: 1px solid var(--line-strong); border-radius: 3px;
   }
   @media (max-width: 760px) { #lb-video { max-height: 58vh; } }
-
-  /* ── Manage pill + edit-mode ring (edit.js adds the rest) ── */
-  #manage svg { width: 13px; height: 13px; flex: none; }
-  #viewport::after {
-    content: ""; position: absolute; left: 50%; top: 50%;
-    width: var(--sphere-d, 0px); height: var(--sphere-d, 0px); transform: translate(-50%, -50%);
-    border-radius: 50%; border: 1px solid rgba(53, 183, 255, 0.38);
-    box-shadow: inset 0 0 80px rgba(53, 183, 255, 0.08), 0 0 40px rgba(53, 183, 255, 0.08);
-    opacity: 0; transition: opacity 0.6s var(--ease); pointer-events: none;
-  }
-  body.editing #viewport::after { opacity: 1; }
 </style>
 </head>
 <body>
@@ -365,7 +354,6 @@
     <span class="wordmark" id="top-mark"></span>
   </a>
   <div id="top-actions">
-    <button class="pill" id="manage" type="button" aria-label="Manage portfolio"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M11 2.5l2.5 2.5L5.5 13H3v-2.5z"/></svg><span class="long">Manage</span></button>
     <button class="pill" id="open-grid" type="button">Index <span class="long">view</span></button>
     <button class="pill" id="open-menu" type="button" aria-haspopup="dialog">Menu</button>
   </div>
@@ -430,26 +418,10 @@
   var FALLBACK_MANIFEST_URL = "/archive/manifest.json";
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var $ = function (id) { return document.getElementById(id); };
-  // Edit mode (edit.js) is only downloaded after "Manage" is clicked, or when
-  // this tab already holds the admin key. ?edit=1 opens the unlock form.
-  var KEY_STORE = "portfolio-admin-key";
-  var ASK_UNLOCK = new URLSearchParams(location.search).get("edit") === "1";
-  var editUnlocked = false;
-  try { editUnlocked = !!sessionStorage.getItem(KEY_STORE); } catch (e) {}
-
-  // The hooks edit.js uses. Visitors never set any of the on* callbacks.
-  var A = window.__archive = {
-    manifest: null,
-    render: function (list) { return render(list); },
-    openGrid: function () { showPanel("grid"); },
-    closePanel: function () { closePanel(); },
-    setHold: function (on) { sphereState.hold = !!on; },
-    cardEl: function (i) { return sphereState.cards[i] ? sphereState.cards[i].el : null; },
-    onFrameClick: null,   // (index) => true to handle the click instead of opening the lightbox
-    afterRender: null     // () => void, after the sphere and grid are rebuilt
-  };
-  var markReady;
-  A.ready = new Promise(function (r) { markReady = r; });
+  // Optional hooks, set only by /archive/admin.js (see openAdmin below).
+  var hooks = { onFrameClick: null, afterRender: null };
+  var markReady, pageReady = new Promise(function (r) { markReady = r; });
+  var currentManifest = null;
 
   function getJson(url) {
     return fetch(url, { cache: "no-store" }).then(function (r) {
@@ -517,10 +489,10 @@
     shots.forEach(function (s) { if (s.tall === null) s.tall = s.h > s.w; });
     buildSphere(shots);
     buildGrid(shots);
-    if (A.afterRender) A.afterRender();
+    if (hooks.afterRender) hooks.afterRender();
   }
 
-  // Rebuild the sphere and grid in place from a new list of shots (edit mode).
+  // Rebuild the sphere and grid in place from a new list of shots.
   var renderToken = 0;
   function render(list) {
     var token = ++renderToken;
@@ -529,7 +501,7 @@
   }
 
   function start(data) {
-    A.manifest = JSON.parse(JSON.stringify(data));
+    currentManifest = JSON.parse(JSON.stringify(data));
     var site = data.site || {};
     var shots = normalize(data.shots);
     var parts = site.nameParts && site.nameParts.length ? site.nameParts : ["Linc", "Productions"];
@@ -579,9 +551,7 @@
       layoutShots(shots);
       markReady();
       $("splash").classList.add("done");
-      // While this tab holds the admin key, skip the intro and go straight to the archive.
-      playIntro(editUnlocked ? null : data.intro, reveal);
-      if (editUnlocked || ASK_UNLOCK) loadEditMode(ASK_UNLOCK && !editUnlocked);
+      playIntro(data.intro, reveal);
     });
   }
 
@@ -640,21 +610,47 @@
 
   function reveal() { document.body.classList.add("ready"); }
 
-  // ── Edit mode loader: edit.js is fetched only when needed ──
-  var editorRequested = false;
-  function loadEditMode(askUnlock) {
-    A.askUnlock = !!askUnlock;
-    if (editorRequested) { if (A.onManage) A.onManage(); return; }
-    editorRequested = true;
-    var s = document.createElement("script");
-    s.type = "module";
-    s.src = "/archive/edit.js";
-    document.body.appendChild(s);
+  // ── Admin: /archive/admin.js loads only for ?admin=1, Shift+M, or a tab that
+  // already holds a key. It verifies the key with the server before anything
+  // else is fetched. Without it, nothing below does anything.
+  var adminRequested = false;
+  function openAdmin(prompt) {
+    if (adminRequested) { if (hooks.prompt) hooks.prompt(); return; }
+    adminRequested = true;
+    import("/archive/admin.js").then(function (m) {
+      m.default({
+        prompt: !!prompt,
+        ready: pageReady,
+        manifest: function () { return currentManifest; },
+        render: render,
+        hooks: hooks,
+        openGrid: function () { showPanel("grid"); },
+        closePanel: closePanel,
+        setHold: function (on) { sphereState.hold = !!on; },
+        cardEl: function (i) { return sphereState.cards[i] ? sphereState.cards[i].el : null; }
+      });
+    }).catch(function () { adminRequested = false; });
   }
-  $("manage").addEventListener("click", function () { loadEditMode(true); });
+  (function () {
+    var flagged = new URLSearchParams(location.search).has("admin");
+    if (flagged) {
+      var robots = document.createElement("meta");
+      robots.name = "robots"; robots.content = "noindex, nofollow";
+      document.head.appendChild(robots);
+    }
+    var held = false;
+    try { held = !!sessionStorage.getItem("portfolio-admin-key"); } catch (e) {}
+    if (flagged || held) openAdmin(flagged);
+    document.addEventListener("keydown", function (e) {
+      if (!e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || (e.key !== "M" && e.key !== "m")) return;
+      var t = e.target;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      openAdmin(true);
+    });
+  })();
 
   function frameClick(i) {
-    if (A.onFrameClick && A.onFrameClick(i)) return;
+    if (hooks.onFrameClick && hooks.onFrameClick(i)) return;
     openLightbox(i);
   }
 

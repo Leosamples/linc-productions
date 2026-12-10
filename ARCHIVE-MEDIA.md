@@ -18,17 +18,29 @@ Where the page reads the manifest from, in order:
 > Editing `public/archive/manifest.json` will **no longer change the live site**
 > until the saved copies are removed (see "Reset to the default" below).
 
-## Edit mode ("Manage")
+## Edit mode (admin)
+
+Nothing about editing is visible to the public: no button, no dropzone, and
+no admin code in the page. Visitors never download any of it.
 
 ### Opening it
 
-1. On `/portfolio`, click **Manage** (top right, next to Index view and Menu;
-   on phones it's the pencil icon). `/portfolio?edit=1` opens the same form.
-2. Enter the admin key (`PORTFOLIO_ADMIN_KEY`). It's kept in this browser tab
-   only (sessionStorage) and cleared when you click **Done** or close the tab.
-   The edit code is only downloaded at this point; visitors never load it.
-3. While unlocked, the sphere stops auto-rotating, gets a blue outline, and a
-   toolbar appears at the bottom. The intro film is skipped on reload.
+1. Visit `/portfolio?admin=1` (or `/portfolio/photos?admin=1`), or press
+   **Shift+M** anywhere on the portfolio page.
+2. Enter the admin key (`PORTFOLIO_ADMIN_KEY`). It's checked by the server,
+   then kept in this browser tab only (sessionStorage) and cleared when you
+   click **Done** or close the tab.
+3. Only after the key is verified does the page fetch the editor, from
+   `GET /api/portfolio/admin-ui` (which also requires the key). The editor's
+   source lives in `lib/portfolio-admin/editor.js`, not in `public/`, so it
+   can't be downloaded any other way. The small key prompt is
+   `public/archive/admin.js`, loaded only by the URL flag or Shift+M.
+4. While unlocked, the sphere stops auto-rotating, gets a blue outline, and a
+   toolbar appears at the bottom.
+
+Any portfolio URL with `?admin` is sent with `X-Robots-Tag: noindex, nofollow`
+(set in `next.config.mjs`) and also gets a robots `noindex` meta tag, so it is
+never indexed.
 
 ### Controls
 
@@ -141,7 +153,7 @@ Environment Variables) and, for local development, in `.env.local`:
 | Variable | Where it comes from |
 |---|---|
 | `BLOB_READ_WRITE_TOKEN` | Added automatically when a Blob store is connected to the project (Storage → Create → Blob → Connect). |
-| `PORTFOLIO_ADMIN_KEY` | The admin key for Manage. Production only; keep a copy in `.env.local` for local work. (`ADMIN_PASSWORD` still works as a fallback.) |
+| `PORTFOLIO_ADMIN_KEY` | The admin key for edit mode (`?admin=1` or Shift+M). Production only; keep a copy in `.env.local` for local work. (`ADMIN_PASSWORD` still works as a fallback.) |
 
 Pull them for local development with:
 
@@ -190,7 +202,8 @@ All writes need the admin key in the `x-admin-key` header (401 without it).
 | `POST /api/portfolio/manifest` | Validates and saves a manifest. |
 | `POST /api/portfolio/upload` | Issues a Blob client-upload token (type and size checked). |
 | `POST /api/portfolio/delete` | Removes files from this project's Blob store only. |
-| `POST /api/portfolio/auth` | Checks a key (used by the unlock form). |
+| `POST /api/portfolio/auth` | Checks a key (used by the key prompt). |
+| `GET /api/portfolio/admin-ui` | The editor script, only with a valid key. |
 
 ## Rebuilding the upload library
 
