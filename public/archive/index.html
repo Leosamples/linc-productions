@@ -82,6 +82,12 @@
     transition: border-color 0.3s, box-shadow 0.3s;
     will-change: transform, opacity;
   }
+  .card video {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+    pointer-events: none; opacity: 0; transition: opacity 0.35s var(--ease);
+  }
+  .card.playing video { opacity: 1; }
+  .card.playing::after { opacity: 0; }
   .card img {
     display: block; width: 100%; height: 100%; object-fit: cover;
     pointer-events: none; user-select: none;
@@ -457,6 +463,7 @@
         src: s.src,
         thumb: s.thumb || s.src,
         video: s.video || "",
+        preview: s.preview || "",
         title: s.title || "",
         client: s.client || "",
         place: s.place || "",
@@ -662,6 +669,7 @@
     var sphere = $("sphere");
     var n = shots.length;
     var golden = Math.PI * (3 - Math.sqrt(5));
+    stopClip();
     sphere.textContent = "";
     sphereState.cards = [];
 
@@ -677,7 +685,23 @@
       var img = document.createElement("img");
       img.src = shot.thumb; img.alt = ""; img.draggable = false; img.decoding = "async";
       card.appendChild(img);
-      card.addEventListener("click", function () { if (!sphereState.moved) frameClick(i); });
+      card.addEventListener("click", function () {
+        if (sphereState.moved) return;
+        // Touch: the first tap on a video frame plays its clip, the next opens it.
+        if (shot.video && lastPointer === "touch" && !hooks.onFrameClick && !reduceMotion && clip.card !== card) {
+          playClip(card, shot);
+          return;
+        }
+        frameClick(i);
+      });
+      if (shot.video) {
+        card.addEventListener("pointerenter", function (e) {
+          if (e.pointerType !== "touch" && !sphereState.dragging && !reduceMotion) playClip(card, shot);
+        });
+        card.addEventListener("pointerleave", function (e) {
+          if (e.pointerType !== "touch" && clip.card === card) stopClip();
+        });
+      }
       sphere.appendChild(card);
       sphereState.cards.push({ el: card, nx: Math.cos(theta) * r, ny: y, nz: Math.sin(theta) * r, tall: shot.tall });
     });
@@ -688,6 +712,40 @@
     window.addEventListener("resize", layoutSphere);
     bindDrag();
     requestAnimationFrame(tick);
+  }
+
+  // ── Video frames: poster by default, a muted looping clip on hover (or the
+  // first tap on touch screens). One clip plays at a time. The clip is the
+  // short preview if the frame has one, otherwise the film itself, and is only
+  // loaded once someone actually hovers or taps.
+  var clip = { card: null, video: null };
+  var lastPointer = "mouse";
+  window.addEventListener("pointerdown", function (e) { lastPointer = e.pointerType; }, true);
+
+  function playClip(card, shot) {
+    if (clip.card === card) return;
+    stopClip();
+    var video = card.querySelector("video");
+    if (!video) {
+      video = document.createElement("video");
+      video.muted = true; video.defaultMuted = true; video.loop = true; video.playsInline = true;
+      video.preload = "none";
+      video.setAttribute("muted", ""); video.setAttribute("playsinline", ""); video.setAttribute("aria-hidden", "true");
+      video.poster = shot.thumb;
+      video.src = shot.preview || shot.video;
+      video.addEventListener("playing", function () { if (clip.video === video) card.classList.add("playing"); });
+      card.appendChild(video);
+    }
+    clip.card = card; clip.video = video;
+    var p = video.play();
+    if (p && p.catch) p.catch(function () { if (clip.video === video) stopClip(); });
+  }
+
+  function stopClip() {
+    if (!clip.card) return;
+    clip.card.classList.remove("playing");
+    if (clip.video) clip.video.pause();
+    clip.card = null; clip.video = null;
   }
 
   function layoutSphere() {
@@ -731,6 +789,7 @@
       c.el.style.opacity = (0.18 + 0.82 * depth).toFixed(3);
       c.el.style.pointerEvents = z > -0.2 ? "auto" : "none";
       c.el.tabIndex = z > 0 ? 0 : -1;
+      if (clip.card === c.el && z < -0.2) stopClip();
     });
     requestAnimationFrame(tick);
   }
@@ -749,6 +808,7 @@
       lastX = e.clientX; lastY = e.clientY;
       if (!s.moved && Math.hypot(e.clientX - startX, e.clientY - startY) > 6) {
         s.moved = true; stage.classList.add("dragging");
+        stopClip();
         try { stage.setPointerCapture(id); } catch (err) {}
       }
       if (!s.moved) return;
@@ -814,6 +874,7 @@
   // ── Lightbox ──
   var current = 0;
   function openLightbox(i) {
+    stopClip();
     if (!allShots.length) return;
     current = (i + allShots.length) % allShots.length;
     var shot = allShots[current];
