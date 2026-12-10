@@ -37,6 +37,14 @@ no admin code in the page. Visitors never download any of it.
    `public/archive/admin.js`, loaded only by the URL flag or Shift+M.
 4. While unlocked, the sphere stops auto-rotating, gets a blue outline, and a
    toolbar appears at the bottom.
+5. Until it's unlocked, the page still catches file drops (so the browser
+   never opens the file and leaves the page): the overlay shows, the key prompt
+   reopens with "N files waiting", and those files upload as soon as the key is
+   accepted. If the prompt is closed, an "Admin locked · Unlock" chip stays at
+   the bottom. Visitors without `?admin` never load any of this.
+6. If the server is missing `PORTFOLIO_ADMIN_KEY` or `BLOB_READ_WRITE_TOKEN`,
+   the page says exactly which one, with the Vercel dashboard steps to fix it,
+   instead of failing silently.
 
 Any portfolio URL with `?admin` is sent with `X-Robots-Tag: noindex, nofollow`
 (set in `next.config.mjs`) and also gets a robots `noindex` meta tag, so it is
@@ -47,8 +55,8 @@ never indexed.
 - **Drop files anywhere** on the page to add them as new frames (several at
   once is fine), or click **+ Add project** to browse. Each file appears on the
   sphere immediately with a progress ring while it uploads.
-- **Drop a file onto an existing frame** to replace that frame's media, keeping
-  its details. The frame lights up and the overlay says "Drop to replace…".
+- **Drop a file onto an existing frame**, or onto the preview image in its side
+  panel, to replace that frame's media, keeping its details. The frame lights up and the overlay says "Drop to replace…".
 - **Click a frame** to open its side panel: title, client, category, year,
   description, Replace media, ← Move / Move → (order on the sphere, grid and
   lightbox), and Delete (click twice to confirm).
