@@ -6,72 +6,68 @@ captions, copy, menu, intro film and avatar) comes from a manifest.
 
 Where the page reads the manifest from, in order:
 
-1. **The saved manifest in Vercel Blob** (`archive/manifest.json`), via
-   `GET /api/archive/manifest`. This is what edit mode writes.
+1. **The saved manifest in Vercel Blob**, via `GET /api/portfolio/manifest`.
+   Each save writes `portfolio/manifest.json` (the latest copy) plus a
+   snapshot in `portfolio/history/`. The page reads the newest snapshot,
+   because Blob's CDN can serve the overwritten `manifest.json` up to 60
+   seconds stale. The last 20 snapshots are kept as an undo history.
 2. **`public/archive/manifest.json`**, the default shipped with the site. Used
    only when nothing has been saved to Blob yet, or the API is unreachable.
 
 > Once anything has been saved from edit mode, the Blob copy takes priority.
 > Editing `public/archive/manifest.json` will **no longer change the live site**
-> until the Blob copy is removed (see "Reset to the default" below).
+> until the saved copies are removed (see "Reset to the default" below).
 
-## Edit mode
+## Edit mode ("Manage")
 
 ### Opening it
 
-1. Go to `/portfolio?edit=1`. Without `?edit=1`, no edit code is downloaded and
-   no edit controls exist on the page.
-2. Click **Edit** (bottom right) and enter the admin password (`ADMIN_PASSWORD`).
-   It's kept in this browser tab only (sessionStorage) and cleared when you
-   exit edit mode or close the tab.
-3. While unlocked, the intro film is skipped so each save reloads straight to
-   the archive. Visitors still see it.
+1. On `/portfolio`, click **Manage** (top right, next to Index view and Menu;
+   on phones it's the pencil icon). `/portfolio?edit=1` opens the same form.
+2. Enter the admin key (`PORTFOLIO_ADMIN_KEY`). It's kept in this browser tab
+   only (sessionStorage) and cleared when you click **Done** or close the tab.
+   The edit code is only downloaded at this point; visitors never load it.
+3. While unlocked, the sphere stops auto-rotating, gets a blue outline, and a
+   toolbar appears at the bottom. The intro film is skipped on reload.
 
 ### Controls
 
-**Edit bar** (top): *Editing* · **Index** (opens the flat grid) ·
-**Media settings** · **Exit edit mode** (forgets the password and returns to
-the normal page).
+- **Drop files anywhere** on the page to add them as new frames (several at
+  once is fine), or click **+ Add project** to browse. Each file appears on the
+  sphere immediately with a progress ring while it uploads.
+- **Drop a file onto an existing frame** to replace that frame's media, keeping
+  its details. The frame lights up and the overlay says "Drop to replace…".
+- **Click a frame** to open its side panel: title, client, category, year,
+  description, Replace media, ← Move / Move → (order on the sphere, grid and
+  lightbox), and Delete (click twice to confirm).
+- Every change saves automatically (debounced). The toolbar shows "Saving…",
+  "Uploading…" or "All changes saved". Leaving with work in flight asks first.
+- **Index** opens the grid (click a tile to select it). **Intro & avatar**
+  replaces the intro film and avatar. **Done** locks edit mode again.
 
-**In the Index grid**, hover a photo (on touch screens the controls always show):
+### What happens to uploaded files
 
-| Control | What it does |
-|---|---|
-| Replace photo | Uploads a new image in place, keeping the title, place and note. The old files are deleted from Blob. |
-| Edit details | Title, place, note, and **Tall card**. Unchecked, a card is tall when the photo is portrait. |
-| ← Earlier / Later → | Moves the photo one place in the order (sphere, grid and lightbox all follow it). |
-| Delete | Click twice to confirm. Removes the photo and deletes its files from Blob. |
-| **+ Add photos** (dashed tile at the end) | Choose or drop one or more images. The title defaults to the file name; place and note start empty. |
-
-**Media settings** has two slots, each with a preview and **Replace** (or drop a
-file onto the slot):
-
-- **Intro film**: MP4 or WebM.
-- **Avatar**: JPG, PNG or WebP (resized to 800px wide).
-
-Every change saves the whole manifest to Blob, then reloads the page so it
-rebuilds from the saved data. Upload progress and any errors show at the
-bottom left.
-
-### What happens to uploaded photos
-
-Before uploading, the browser resizes each photo into two files:
-
-- **src**: up to 2800px wide, WebP at quality 0.9 (used in the lightbox)
-- **thumb**: up to 1600px wide, WebP at quality 0.82 (used on the sphere and grid)
-
-Smaller photos are never enlarged. Browsers that can't encode WebP (older
-Safari) upload JPEG instead. Files go to `archive/photos/…` in Blob with a
-random suffix, so a replacement never overwrites another file.
+- **Photos** are resized in the browser before upload: up to 2400px wide,
+  WebP at quality 0.85 (lightbox), plus a 1200px thumbnail (sphere and grid).
+  Smaller photos are never enlarged. Browsers that can't encode WebP upload JPEG.
+- **Videos** upload as-is, straight from the browser to Blob (so large files
+  bypass the 4.5 MB function limit). The browser makes a poster still from the
+  first frame that isn't black. If it can't decode the video (e.g. an HEVC
+  MOV in Chrome), the frame gets a plain titled poster and a warning: MP4
+  (H.264) is the safest format. Video frames show a small play badge on the
+  sphere and play in the lightbox.
+- Files go to `portfolio/photos/`, `portfolio/posters/` and `portfolio/video/`
+  with a random suffix. Replaced or deleted files are removed from Blob after
+  the save that dropped them succeeds.
 
 ### Size limits
 
 | Kind | Allowed types | Max size |
 |---|---|---|
-| Photos and avatar | JPEG, PNG, WebP | 25 MB per file (checked by the server) |
-| Intro film | MP4, WebM | 150 MB (checked by the server) |
+| Photos and avatar | JPEG, PNG, WebP | 15 MB per file (checked by the browser and the server) |
+| Videos and intro film | MP4, MOV, WebM | 150 MB (checked by the browser and the server) |
 
-Videos over 30 MB upload, but with a warning: visitors have to download the
+Videos over 40 MB upload, but with a warning: visitors have to download the
 intro before it plays, so compress it first, for example:
 
 ```bash
@@ -86,8 +82,9 @@ are ever deleted, both in the browser and again on the server. Files in
 
 ### Reset to the default
 
-Delete the blob named **`archive/manifest.json`**: Vercel dashboard → Storage →
-your Blob store → Browser → `archive/manifest.json` → Delete. The page then
+Delete **`portfolio/manifest.json`** and everything under **`portfolio/history/`**:
+Vercel dashboard → Storage → your Blob store (`linc-portfolio`) → Browser.
+To roll back one step instead, delete only the newest file in `portfolio/history/`. The page then
 falls back to `public/archive/manifest.json`. Uploaded photos and videos stay
 in the store until you delete them there too.
 
@@ -144,7 +141,7 @@ Environment Variables) and, for local development, in `.env.local`:
 | Variable | Where it comes from |
 |---|---|
 | `BLOB_READ_WRITE_TOKEN` | Added automatically when a Blob store is connected to the project (Storage → Create → Blob → Connect). |
-| `ADMIN_PASSWORD` | Choose a long, unique password and add it yourself. |
+| `PORTFOLIO_ADMIN_KEY` | The admin key for Manage. Production only; keep a copy in `.env.local` for local work. (`ADMIN_PASSWORD` still works as a fallback.) |
 
 Pull them for local development with:
 
@@ -169,15 +166,31 @@ Its shape:
             "menu": [{ "label": "The Archive", "action": "grid" }, { "label": "Studio", "action": "link", "href": "/studio" }] },
   "intro": { "video": "/archive/media/video/intro.mp4", "playbackRate": 1 },
   "avatar": "/images/logo-mark.png",
-  "shots": [{ "src": "/archive/media/night-orbit.jpg", "thumb": "", "title": "…", "place": "…", "note": "…", "tall": false }]
+  "shots": [{ "src": "/archive/media/night-orbit.jpg", "thumb": "", "video": "", "title": "…", "client": "…",
+              "place": "…", "year": "2026", "note": "…", "tall": false }]
 }
 ```
 
+- `place` is the category and `note` the description. For a video frame,
+  `video` is the film and `src` is its poster still.
 - `src`, `thumb`, `video` and `avatar` can be a site path starting with `/` or
   a full `https://` URL. If `thumb` is empty, `src` is used.
 - Leave `tall` out to decide from the photo's shape.
 - Menu `action`: `"grid"` opens the index, `"link"` goes to `href`, `"close"`
   just closes the menu.
+
+## API
+
+All writes need the admin key in the `x-admin-key` header (401 without it).
+`/api/archive/*` are older aliases of the same routes.
+
+| Route | Does |
+|---|---|
+| `GET /api/portfolio/manifest` | The live manifest (Blob, else the bundled default). |
+| `POST /api/portfolio/manifest` | Validates and saves a manifest. |
+| `POST /api/portfolio/upload` | Issues a Blob client-upload token (type and size checked). |
+| `POST /api/portfolio/delete` | Removes files from this project's Blob store only. |
+| `POST /api/portfolio/auth` | Checks a key (used by the unlock form). |
 
 ## Rebuilding the upload library
 

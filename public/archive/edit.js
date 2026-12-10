@@ -1,153 +1,79 @@
-// Archive edit mode. Loaded by index.html only when the URL has ?edit=1,
-// so visitors never download or run any of this.
+// Portfolio edit mode ("Manage"). index.html downloads this only after the
+// Manage pill is clicked, or when this tab already holds the admin key, so
+// visitors never run any of it.
 //
-// Every change: upload files to Vercel Blob (via /api/archive/upload),
-// POST the full manifest to /api/archive/manifest, delete replaced Blob
-// files via /api/archive/delete, then reload so the page rebuilds from
-// the saved data.
+// How it works:
+// - Every frame on the sphere is an "item". Changes update the items, redraw
+//   the sphere in place (window.__archive.render), and save the whole manifest
+//   to Vercel Blob via POST /api/portfolio/manifest, debounced.
+// - Files go straight from the browser to Blob (client uploads), using a
+//   short-lived token from POST /api/portfolio/upload. The admin key travels
+//   in the x-admin-key header and lives only in this tab's sessionStorage.
+// - Replaced or deleted Blob files are removed after the save that dropped
+//   them succeeds. Files in public/ are never touched.
 
 import { upload } from "/archive/vendor/blob-client.js";
 
-const archive = window.__archive;
-const PASSWORD_KEY = "archive-admin";
-const REOPEN_KEY = "archive-edit-reopen";
-const PHOTO_SRC = { maxWidth: 2800, quality: 0.9 };
-const PHOTO_THUMB = { maxWidth: 1600, quality: 0.82 };
+const A = window.__archive;
+const KEY_STORE = "portfolio-admin-key";
+const MB = 1024 * 1024;
+const PHOTO = { maxWidth: 2400, quality: 0.85 };
+const THUMB = { maxWidth: 1200, quality: 0.82 };
 const AVATAR = { maxWidth: 800, quality: 0.9 };
-const VIDEO_WARN_BYTES = 30 * 1024 * 1024;
-const MULTIPART_FROM_BYTES = 20 * 1024 * 1024;
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
+const MAX_IMAGE = 15 * MB;
+const MAX_VIDEO = 150 * MB;
+const VIDEO_WARN = 40 * MB;
+const MULTIPART_FROM = 20 * MB;
+const SAVE_DELAY = 800;
 const BLOB_HOST_SUFFIX = ".public.blob.vercel-storage.com";
+const SHOT_FIELDS = ["src", "thumb", "video", "preview", "title", "client", "place", "year", "note", "tall"];
 
-let password = readPassword();
+// A neutral 4:3 tile for frames whose preview isn't ready yet.
+const PLACEHOLDER = "data:image/svg+xml," + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#0c0c0c"/></svg>');
 
-// ── Styles (injected only in edit mode) ─────────────────────────────
-const style = document.createElement("style");
-style.textContent = `
-  .ed-btn {
-    display: inline-flex; align-items: center; gap: .45rem;
-    font: 500 .75rem/1 var(--sans); color: var(--paper);
-    padding: .5rem .85rem; border-radius: 999px;
-    border: 1px solid var(--line-strong); background: rgba(5,5,5,.8);
-    cursor: pointer; transition: border-color .25s, color .25s, background .25s;
-  }
-  .ed-btn:hover { border-color: var(--signal); color: var(--signal); }
-  .ed-btn.primary { background: var(--paper); color: var(--ink); border-color: var(--paper); }
-  .ed-btn.primary:hover { background: var(--signal); border-color: var(--signal); color: var(--ink); }
-  .ed-btn.danger:hover { border-color: #ff6b5e; color: #ff6b5e; }
-  .ed-btn.armed { border-color: #ff6b5e; color: #ff6b5e; }
-  .ed-btn[disabled] { opacity: .45; pointer-events: none; }
+let key = readKey();
+let editing = false;
+let base = null;          // the manifest minus shots (site, intro, avatar, space)
+let items = [];           // { shot, local, status: "ready"|"uploading", progress, abort, ring }
+let selected = null;      // index into items
+let saveTimer = null, renderTimer = null, saving = false, saveAgain = false, saveFailed = false;
+const pendingDeletes = new Set();
+let ui = {};
 
-  #ed-launch { position: fixed; right: clamp(1rem,4vw,3rem); bottom: calc(clamp(1.25rem,4vw,3rem) + 64px); z-index: 90; }
-
-  #ed-bar {
-    position: fixed; top: 0; left: 0; right: 0; z-index: 70; height: 44px;
-    display: flex; align-items: center; gap: .5rem; padding: 0 clamp(1rem,4vw,3rem);
-    padding-top: env(safe-area-inset-top, 0px);
-    background: #000; border-bottom: 1px solid var(--line-strong);
-    font: 500 .75rem/1 var(--sans);
-  }
-  #ed-bar .ed-label { display: inline-flex; align-items: center; gap: .5rem; margin-right: auto; color: var(--paper); letter-spacing: .04em; }
-  #ed-bar .ed-label::before { content: ""; width: 7px; height: 7px; border-radius: 99px; background: var(--signal); box-shadow: 0 0 10px var(--signal); }
-  #ed-bar .ed-btn { padding: .4rem .75rem; }
-  body.editing #top { top: 44px; }
-  body.editing .panel-bar { padding-top: calc(1.25rem + 44px + env(safe-area-inset-top, 0px)); }
-
-  .ed-wrap { position: relative; break-inside: avoid; margin-bottom: 1.5rem; }
-  .ed-wrap > .tile { margin-bottom: 0; }
-  .ed-controls {
-    position: absolute; left: .5rem; right: .5rem; top: .5rem; z-index: 2;
-    display: flex; flex-wrap: wrap; gap: .35rem;
-    opacity: 0; transition: opacity .2s;
-  }
-  .ed-wrap:hover .ed-controls, .ed-wrap:focus-within .ed-controls { opacity: 1; }
-  @media (hover: none) { .ed-controls { opacity: 1; } }
-  .ed-controls .ed-btn { padding: .38rem .6rem; font-size: .7rem; }
-
-  .ed-drop {
-    display: grid; place-items: center; text-align: center; gap: .4rem;
-    min-height: 180px; padding: 1.5rem; margin-bottom: 1.5rem; break-inside: avoid;
-    border: 1px dashed var(--line-strong); border-radius: 3px; color: var(--muted);
-    font: 400 .85rem/1.5 var(--sans); cursor: pointer; transition: border-color .25s, color .25s, background .25s;
-  }
-  .ed-drop strong { font: 400 1.4rem/1.1 var(--serif); color: var(--paper); }
-  .ed-drop:hover, .ed-drop.over { border-color: var(--signal); color: var(--paper); background: rgba(53,183,255,.05); }
-
-  .ed-dialog {
-    position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 1rem;
-    background: rgba(0,0,0,.72); backdrop-filter: blur(6px);
-  }
-  .ed-card {
-    width: min(100%, 30rem); max-height: calc(100vh - 2rem); overflow-y: auto;
-    background: #000; border: 1px solid var(--line-strong); border-radius: 4px; padding: 1.5rem;
-    font: 400 .875rem/1.5 var(--sans);
-  }
-  .ed-card.wide { width: min(100%, 46rem); }
-  .ed-card h2 { font: 400 1.6rem/1.1 var(--serif); margin-bottom: .35rem; }
-  .ed-card .ed-sub { color: var(--muted); font-size: .8rem; margin-bottom: 1.25rem; }
-  .ed-field { display: grid; gap: .35rem; margin-bottom: 1rem; }
-  .ed-field span { font-size: .75rem; color: var(--muted); }
-  .ed-field input[type=text], .ed-field input[type=password], .ed-field textarea {
-    width: 100%; font: 400 .9rem/1.4 var(--sans); color: var(--paper);
-    background: var(--panel); border: 1px solid var(--line-strong); border-radius: 3px; padding: .65rem .75rem;
-  }
-  .ed-field textarea { min-height: 6rem; resize: vertical; }
-  .ed-field input:focus, .ed-field textarea:focus { outline: none; border-color: var(--signal); }
-  .ed-check { display: flex; gap: .6rem; align-items: flex-start; margin-bottom: 1.25rem; color: var(--paper); }
-  .ed-check small { display: block; color: var(--muted); font-size: .75rem; }
-  .ed-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .5rem; }
-  .ed-error { color: #ff8a80; font-size: .8rem; min-height: 1.2em; margin-bottom: .5rem; }
-
-  .ed-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-  @media (max-width: 640px) { .ed-slots { grid-template-columns: 1fr; } }
-  .ed-slot { border: 1px solid var(--line); border-radius: 3px; padding: 1rem; display: grid; gap: .75rem; align-content: start; }
-  .ed-slot.over { border-color: var(--signal); background: rgba(53,183,255,.05); }
-  .ed-slot h3 { font: 500 .8rem/1 var(--sans); letter-spacing: .04em; }
-  .ed-preview { aspect-ratio: 16/10; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; display: grid; place-items: center; color: var(--muted); font-size: .75rem; }
-  .ed-preview video, .ed-preview img { width: 100%; height: 100%; object-fit: contain; display: block; }
-  .ed-slot p { color: var(--muted); font-size: .75rem; }
-
-  #ed-toasts {
-    position: fixed; left: clamp(1rem,4vw,3rem); bottom: clamp(1rem,3vw,2rem); z-index: 95;
-    display: grid; gap: .5rem; width: min(22rem, calc(100vw - 2rem)); pointer-events: none;
-  }
-  .ed-toast {
-    pointer-events: auto; background: #000; border: 1px solid var(--line-strong); border-radius: 3px;
-    padding: .7rem .85rem; font: 400 .78rem/1.4 var(--sans);
-  }
-  .ed-toast .name { display: flex; justify-content: space-between; gap: .75rem; color: var(--paper); }
-  .ed-toast .name span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ed-toast .name span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
-  .ed-toast .bar { margin-top: .5rem; height: 2px; background: var(--line); overflow: hidden; }
-  .ed-toast .bar i { display: block; height: 100%; width: 0; background: var(--signal); transition: width .2s; }
-  .ed-toast .msg { margin-top: .4rem; color: var(--muted); }
-  .ed-toast.error { border-color: #ff6b5e; }
-  .ed-toast.error .msg { color: #ff8a80; }
-  .ed-toast.warn .msg { color: #ffd28a; }
-  .ed-toast.ok .bar i { background: #6fdc9b; }
-`;
-document.head.appendChild(style);
-
+injectStyles();
 const toasts = el("div", { id: "ed-toasts", "aria-live": "polite" });
 document.body.appendChild(toasts);
 
-if (password) enableEditing();
-else showLaunchButton();
-
-// ── Unlock ───────────────────────────────────────────────────────────
-function showLaunchButton() {
-  const btn = el("button", { id: "ed-launch", class: "ed-btn primary", type: "button" }, "Edit");
-  btn.addEventListener("click", openUnlock);
-  document.body.appendChild(btn);
+A.onManage = manage;
+await A.ready;
+if (key) {
+  verifyKey(key).then((ok) => {
+    if (ok) enableEditing();
+    else { forgetKey(); if (A.askUnlock) openUnlock(); }
+  }).catch(() => toast("Manage", { error: "Couldn't reach the server. Check your connection and reload." }));
+} else if (A.askUnlock) {
+  openUnlock();
 }
 
+function manage() {
+  if (editing) return;
+  if (key) enableEditing();
+  else openUnlock();
+}
+
+// ── Unlock ───────────────────────────────────────────────────────────
 function openUnlock() {
-  const input = el("input", { type: "password", autocomplete: "current-password", id: "ed-password", required: "" });
+  if (document.getElementById("ed-unlock")) return;
+  const input = el("input", { type: "password", autocomplete: "current-password", id: "ed-key", required: "", spellcheck: "false" });
   const error = el("p", { class: "ed-error", role: "alert" });
   const submit = el("button", { class: "ed-btn primary", type: "submit" }, "Unlock");
-  const form = el("form", { class: "ed-card" },
-    el("h2", {}, "Edit the archive"),
-    el("p", { class: "ed-sub" }, "Enter the admin password. It stays in this browser tab only."),
-    el("label", { class: "ed-field" }, el("span", {}, "Password"), input),
+  const form = el("form", { class: "ed-card", id: "ed-unlock" },
+    el("h2", {}, "Manage the portfolio"),
+    el("p", { class: "ed-sub" }, "Enter the admin key. It's kept in this browser tab only."),
+    el("label", { class: "ed-field" }, el("span", {}, "Admin key"), input),
     error,
     el("div", { class: "ed-actions" }, closeButton("Cancel"), submit)
   );
@@ -159,12 +85,11 @@ function openUnlock() {
     submit.disabled = true;
     error.textContent = "";
     try {
-      const ok = await checkPassword(input.value);
-      if (!ok) { error.textContent = "That password is wrong. Try again."; input.select(); return; }
-      password = input.value;
-      try { sessionStorage.setItem(PASSWORD_KEY, password); } catch {}
+      const candidate = input.value.trim();
+      if (!(await verifyKey(candidate))) { error.textContent = "That key is wrong. Try again."; input.select(); return; }
+      key = candidate;
+      try { sessionStorage.setItem(KEY_STORE, key); } catch {}
       dialog.close();
-      document.getElementById("ed-launch")?.remove();
       enableEditing();
     } catch {
       error.textContent = "Couldn't reach the server. Check your connection and try again.";
@@ -174,343 +99,565 @@ function openUnlock() {
   });
 }
 
-async function checkPassword(candidate) {
-  const r = await fetch("/api/archive/auth", { method: "POST", headers: { "x-admin-password": candidate }, cache: "no-store" });
+async function verifyKey(candidate) {
+  if (!candidate) return false;
+  const r = await fetch("/api/portfolio/auth", { method: "POST", headers: { "x-admin-key": candidate }, cache: "no-store" });
   return r.ok;
 }
 
-function lockOut(message) {
-  try { sessionStorage.removeItem(PASSWORD_KEY); } catch {}
-  password = null;
-  toast("Edit mode", { error: message || "The password was rejected. Unlock again to keep editing." });
+function forgetKey() {
+  key = null;
+  try { sessionStorage.removeItem(KEY_STORE); } catch {}
 }
 
-// ── Editing UI ───────────────────────────────────────────────────────
+function lockOut() {
+  forgetKey();
+  toast("Manage", { error: "The admin key was rejected, so changes can't be saved. Click Manage to unlock again." });
+}
+
+// ── Edit mode ────────────────────────────────────────────────────────
 function enableEditing() {
+  if (editing) return;
+  editing = true;
+  base = clone(A.manifest);
+  items = (base.shots || []).filter((s) => s && s.src).map((s) => ({ shot: pick(s), local: null, status: "ready", progress: 0 }));
+  delete base.shots;
+
   document.body.classList.add("editing");
+  A.closePanel();
+  A.setHold(true);
+  A.onFrameClick = (i) => { A.closePanel(); select(i); return true; };
+  A.afterRender = decorateCards;
 
-  const indexBtn = el("button", { class: "ed-btn", type: "button" }, "Index");
-  const mediaBtn = el("button", { class: "ed-btn", type: "button" }, "Media settings");
-  const exitBtn = el("button", { class: "ed-btn", type: "button" }, "Exit edit mode");
-  indexBtn.addEventListener("click", () => archive.openGrid());
-  mediaBtn.addEventListener("click", openMediaSettings);
-  exitBtn.addEventListener("click", () => {
-    try { sessionStorage.removeItem(PASSWORD_KEY); sessionStorage.removeItem(REOPEN_KEY); } catch {}
-    location.href = "/portfolio";
-  });
-  document.body.appendChild(el("div", { id: "ed-bar", role: "toolbar", "aria-label": "Edit mode" },
-    el("span", { class: "ed-label" }, "Editing"), indexBtn, mediaBtn, exitBtn));
-
-  decorateGrid();
-
-  let reopen = null;
-  try { reopen = sessionStorage.getItem(REOPEN_KEY); sessionStorage.removeItem(REOPEN_KEY); } catch {}
-  if (reopen === "grid") archive.openGrid();
-  if (reopen === "media") openMediaSettings();
+  buildToolbar();
+  buildPanel();
+  buildDropOverlay();
+  window.addEventListener("beforeunload", warnIfBusy);
+  decorateCards();
+  setStatus();
 }
 
-// Shots as the page shows them (index.html skips any without a src).
-function visibleShotIndexes(manifest) {
-  const out = [];
-  (manifest.shots || []).forEach((s, i) => { if (s && s.src) out.push(i); });
-  return out;
+function exitEditing() {
+  if (busy() && !confirm("Uploads or saves are still running. Leave anyway?")) return;
+  forgetKey();
+  location.href = "/portfolio";
 }
 
-function decorateGrid() {
-  const list = document.getElementById("grid-list");
-  const tiles = Array.from(list.querySelectorAll(".tile"));
-  const indexes = visibleShotIndexes(archive.manifest);
+function busy() { return saving || saveTimer !== null || items.some((it) => it.status === "uploading"); }
+function warnIfBusy(e) { if (busy()) { e.preventDefault(); e.returnValue = ""; } }
 
-  tiles.forEach((tile, pos) => {
-    const shotIndex = indexes[pos];
-    if (shotIndex === undefined) return;
-    const wrap = el("div", { class: "ed-wrap" });
-    tile.parentNode.insertBefore(wrap, tile);
-    wrap.appendChild(tile);
-
-    const controls = el("div", { class: "ed-controls" });
-    const replace = el("button", { class: "ed-btn", type: "button" }, "Replace photo");
-    const details = el("button", { class: "ed-btn", type: "button" }, "Edit details");
-    const earlier = el("button", { class: "ed-btn", type: "button", "aria-label": "Move earlier" }, "← Earlier");
-    const later = el("button", { class: "ed-btn", type: "button", "aria-label": "Move later" }, "Later →");
-    const remove = el("button", { class: "ed-btn danger", type: "button" }, "Delete");
-    if (pos === 0) earlier.disabled = true;
-    if (pos === tiles.length - 1) later.disabled = true;
-    controls.append(replace, details, earlier, later, remove);
-    wrap.appendChild(controls);
-
-    replace.addEventListener("click", () => pickFiles("image/jpeg,image/png,image/webp", false, (files) => replacePhoto(shotIndex, files[0])));
-    details.addEventListener("click", () => openDetails(shotIndex));
-    earlier.addEventListener("click", () => moveShot(pos, -1));
-    later.addEventListener("click", () => moveShot(pos, 1));
-    armDelete(remove, () => deleteShot(shotIndex));
-  });
-
-  const add = el("div", { class: "ed-drop", role: "button", tabindex: "0" },
-    el("strong", {}, "+ Add photos"),
-    el("span", {}, "Click to choose, or drop images here. JPG, PNG or WebP, up to 25 MB each."));
-  const choose = () => pickFiles("image/jpeg,image/png,image/webp", true, addPhotos);
-  add.addEventListener("click", choose);
-  add.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(); } });
-  dropZone(add, (files) => addPhotos(files.filter(isImage)));
-  list.appendChild(add);
+function buildToolbar() {
+  const add = el("button", { class: "ed-btn primary", type: "button" }, "+ Add project");
+  const index = el("button", { class: "ed-btn", type: "button" }, "Index");
+  const media = el("button", { class: "ed-btn", type: "button" }, "Intro & avatar");
+  const exit = el("button", { class: "ed-btn", type: "button" }, "Done");
+  const status = el("span", { class: "ed-status", role: "status" });
+  add.addEventListener("click", () => pickFiles([...IMAGE_TYPES, ...VIDEO_TYPES, ".mov"].join(","), true, addFiles));
+  index.addEventListener("click", () => { flushRender(); A.openGrid(); });
+  media.addEventListener("click", openMediaSettings);
+  exit.addEventListener("click", exitEditing);
+  ui.status = status;
+  ui.bar = el("div", { id: "ed-bar", role: "toolbar", "aria-label": "Manage portfolio" },
+    el("span", { class: "ed-label" }, "Editing"), add, index, media, status, exit);
+  document.body.appendChild(ui.bar);
 }
 
-// Two-step delete: first click arms the button, second click deletes.
-function armDelete(button, action) {
-  let timer = null;
-  button.addEventListener("click", () => {
-    if (button.classList.contains("armed")) { clearTimeout(timer); action(); return; }
-    button.classList.add("armed");
-    button.textContent = "Confirm delete";
-    timer = setTimeout(() => { button.classList.remove("armed"); button.textContent = "Delete"; }, 3500);
-  });
+function setStatus() {
+  if (!ui.status) return;
+  const uploading = items.filter((it) => it.status === "uploading").length;
+  let text = "All changes saved";
+  ui.status.classList.toggle("bad", false);
+  if (uploading) text = `Uploading ${uploading}…`;
+  else if (saving || saveTimer !== null) text = "Saving…";
+  else if (saveFailed) { text = "Not saved. Retrying on next change"; ui.status.classList.add("bad"); }
+  ui.status.textContent = text;
 }
 
-// ── Actions ──────────────────────────────────────────────────────────
-function cloneManifest() { return JSON.parse(JSON.stringify(archive.manifest)); }
-
-async function addPhotos(files) {
-  if (!files.length) return;
-  if (!(await ensureAuthorized())) return;
-  const next = cloneManifest();
-  next.shots = next.shots || [];
-  let added = 0;
-  for (const file of files) {
-    const t = toast(file.name);
-    try {
-      const { src, thumb } = await uploadPhoto(file, t);
-      next.shots.push({ src, thumb, title: humanize(file.name), place: "", note: "" });
-      added++;
-      t.done("Uploaded");
-    } catch (err) {
-      t.fail(friendlyError(err));
+// ── Sphere decorations: selection, drop target, upload rings ─────────
+function decorateCards() {
+  items.forEach((it, i) => {
+    const card = A.cardEl(i);
+    it.ring = null;
+    if (!card) return;
+    card.classList.toggle("ed-selected", i === selected);
+    card.classList.toggle("ed-uploading", it.status === "uploading");
+    if (it.status === "uploading") {
+      const fg = svg("circle", { class: "fg", cx: 18, cy: 18, r: 15.9155, pathLength: 100 });
+      const label = el("span", {}, "");
+      card.appendChild(el("div", { class: "ed-ring" },
+        svgRoot(svg("circle", { class: "bg", cx: 18, cy: 18, r: 15.9155 }), fg), label));
+      it.ring = { fg, label };
+      paintRing(it);
     }
-  }
-  if (added) await saveAndReload(next, [], "grid");
-}
-
-async function replacePhoto(index, file) {
-  if (!file || !(await ensureAuthorized())) return;
-  const next = cloneManifest();
-  const shot = next.shots[index];
-  const old = [shot.src, shot.thumb];
-  const t = toast(file.name);
-  try {
-    const { src, thumb } = await uploadPhoto(file, t);
-    shot.src = src;
-    shot.thumb = thumb;
-    t.done("Uploaded");
-    await saveAndReload(next, old, "grid");
-  } catch (err) {
-    t.fail(friendlyError(err));
-  }
-}
-
-function openDetails(index) {
-  const shot = archive.manifest.shots[index];
-  const title = el("input", { type: "text", id: "ed-title", value: shot.title || "" });
-  const place = el("input", { type: "text", id: "ed-place", value: shot.place || "" });
-  const note = el("textarea", { id: "ed-note" });
-  note.value = shot.note || "";
-  const tall = el("input", { type: "checkbox", id: "ed-tall" });
-  tall.checked = shot.tall === true;
-  const error = el("p", { class: "ed-error", role: "alert" });
-  const save = el("button", { class: "ed-btn primary", type: "submit" }, "Save details");
-
-  const form = el("form", { class: "ed-card" },
-    el("h2", {}, "Edit details"),
-    el("p", { class: "ed-sub" }, "Shown in the lightbox and the index."),
-    el("label", { class: "ed-field" }, el("span", {}, "Title"), title),
-    el("label", { class: "ed-field" }, el("span", {}, "Place or category"), place),
-    el("label", { class: "ed-field" }, el("span", {}, "Note"), note),
-    el("label", { class: "ed-check" }, tall,
-      el("span", {}, "Tall card", el("small", {}, "Unchecked: decided by the photo's shape (portrait photos are tall)."))),
-    error,
-    el("div", { class: "ed-actions" }, closeButton("Cancel"), save)
-  );
-  const dialog = openDialog(form);
-  title.focus();
-
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    save.disabled = true;
-    const next = cloneManifest();
-    const s = next.shots[index];
-    s.title = title.value.trim();
-    s.place = place.value.trim();
-    s.note = note.value.trim();
-    if (tall.checked) s.tall = true; else delete s.tall;
-    const ok = await saveAndReload(next, [], "grid");
-    if (!ok) { save.disabled = false; error.textContent = "Couldn't save. See the message at the bottom left."; }
-    else dialog.close();
   });
 }
 
-async function moveShot(pos, delta) {
-  const next = cloneManifest();
-  const indexes = visibleShotIndexes(next);
-  const a = indexes[pos], b = indexes[pos + delta];
-  if (a === undefined || b === undefined) return;
-  [next.shots[a], next.shots[b]] = [next.shots[b], next.shots[a]];
-  await saveAndReload(next, [], "grid");
+function paintRing(it) {
+  if (!it.ring) return;
+  const p = Math.max(0, Math.min(100, it.progress));
+  it.ring.fg.style.strokeDasharray = `${p} 100`;
+  it.ring.label.textContent = p < 1 ? "…" : Math.round(p) + "%";
 }
 
-async function deleteShot(index) {
-  const next = cloneManifest();
-  const [removed] = next.shots.splice(index, 1);
-  await saveAndReload(next, [removed.src, removed.thumb], "grid");
+function select(i) {
+  selected = i === null || i === undefined || !items[i] ? null : i;
+  items.forEach((_, j) => { const c = A.cardEl(j); if (c) c.classList.toggle("ed-selected", j === selected); });
+  fillPanel();
 }
 
-// ── Media settings: intro film + avatar ─────────────────────────────
+// ── Side panel for the selected frame ────────────────────────────────
+function buildPanel() {
+  const field = (name, label, tag = "input") => {
+    const input = tag === "textarea" ? el("textarea", { id: `ed-f-${name}`, rows: "4" }) : el("input", { type: "text", id: `ed-f-${name}` });
+    input.addEventListener("input", () => {
+      if (selected === null) return;
+      items[selected].shot[name] = input.value;
+      scheduleRender();
+      scheduleSave();
+    });
+    return { input, node: el("label", { class: "ed-field" }, el("span", {}, label), input) };
+  };
+  const f = {
+    title: field("title", "Title"),
+    client: field("client", "Client"),
+    place: field("place", "Category"),
+    year: field("year", "Year"),
+    note: field("note", "Description", "textarea"),
+  };
+  f.year.input.inputMode = "numeric";
+  f.year.input.maxLength = 9;
+
+  const preview = el("div", { class: "ed-preview" });
+  const kind = el("span", { class: "ed-kind" });
+  const replace = el("button", { class: "ed-btn", type: "button" }, "Replace media");
+  const left = el("button", { class: "ed-btn", type: "button", "aria-label": "Move earlier" }, "← Move");
+  const right = el("button", { class: "ed-btn", type: "button", "aria-label": "Move later" }, "Move →");
+  const remove = el("button", { class: "ed-btn danger", type: "button" }, "Delete");
+  const close = el("button", { class: "ed-x", type: "button", "aria-label": "Close panel" }, "×");
+  const position = el("span", { class: "ed-pos" });
+
+  replace.addEventListener("click", () => {
+    const i = selected;
+    pickFiles([...IMAGE_TYPES, ...VIDEO_TYPES, ".mov"].join(","), false, (files) => replaceItem(i, files[0]));
+  });
+  left.addEventListener("click", () => move(-1));
+  right.addEventListener("click", () => move(1));
+  armDelete(remove, () => deleteItem(selected));
+  close.addEventListener("click", () => select(null));
+
+  ui.panel = el("aside", { id: "ed-panel", "aria-label": "Frame details", hidden: "" },
+    el("div", { class: "ed-panel-head" }, kind, position, close),
+    preview,
+    el("div", { class: "ed-row" }, replace),
+    f.title.node, f.client.node,
+    el("div", { class: "ed-two" }, f.place.node, f.year.node),
+    f.note.node,
+    el("div", { class: "ed-row" }, left, right, el("span", { class: "ed-grow" }), remove));
+  ui.fields = f;
+  ui.preview = preview; ui.kind = kind; ui.position = position; ui.left = left; ui.right = right; ui.replace = replace;
+  document.body.appendChild(ui.panel);
+}
+
+function fillPanel() {
+  const p = ui.panel;
+  if (!p) return;
+  if (selected === null) { p.hidden = true; return; }
+  const it = items[selected];
+  p.hidden = false;
+  for (const [name, f] of Object.entries(ui.fields)) {
+    if (document.activeElement !== f.input) f.input.value = it.shot[name] || "";
+  }
+  const shot = displayShot(it);
+  ui.kind.textContent = shot.video || it.local?.video ? "Video" : "Photo";
+  ui.position.textContent = `${selected + 1} of ${items.length}`;
+  ui.preview.textContent = "";
+  if (shot.thumb) ui.preview.appendChild(el("img", { src: shot.thumb, alt: "" }));
+  if (it.status === "uploading") ui.preview.appendChild(el("span", { class: "ed-badge" }, "Uploading…"));
+  ui.left.disabled = selected === 0;
+  ui.right.disabled = selected === items.length - 1;
+  ui.replace.disabled = it.status === "uploading";
+}
+
+// ── Drag and drop anywhere on the page ───────────────────────────────
+function buildDropOverlay() {
+  const text = el("strong", {}, "Drop to add to portfolio");
+  const sub = el("span", {}, "Photos (JPG, PNG, WebP, up to 15 MB) · Videos (MP4, MOV, up to 150 MB)");
+  ui.drop = el("div", { id: "ed-drop", "aria-hidden": "true" }, el("div", {}, text, sub));
+  ui.dropText = text;
+  document.body.appendChild(ui.drop);
+
+  let depth = 0, target = null;
+  const setTarget = (i) => {
+    if (target === i) return;
+    if (target !== null) A.cardEl(target)?.classList.remove("ed-target");
+    target = i;
+    if (target !== null) {
+      A.cardEl(target)?.classList.add("ed-target");
+      ui.dropText.textContent = `Drop to replace “${items[target]?.shot.title || "this frame"}”`;
+    } else ui.dropText.textContent = "Drop to add to portfolio";
+  };
+  const hide = () => { depth = 0; ui.drop.classList.remove("on"); setTarget(null); };
+
+  window.addEventListener("dragenter", (e) => {
+    if (!editing || !hasFiles(e)) return;
+    e.preventDefault();
+    depth++;
+    ui.drop.classList.add("on");
+  });
+  window.addEventListener("dragover", (e) => {
+    if (!editing || !hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+    setTarget(cardAt(e.clientX, e.clientY));
+  });
+  window.addEventListener("dragleave", (e) => {
+    if (!editing || !hasFiles(e)) return;
+    depth = Math.max(0, depth - 1);
+    if (depth === 0) hide();
+  });
+  window.addEventListener("drop", (e) => {
+    if (!editing || !hasFiles(e)) return;
+    e.preventDefault();
+    const onto = cardAt(e.clientX, e.clientY);
+    hide();
+    const files = Array.from(e.dataTransfer.files || []);
+    if (!files.length) return;
+    // Dropped onto a frame: the first file replaces it, any others are added.
+    if (onto !== null && items[onto]?.status !== "uploading") {
+      replaceItem(onto, files[0]);
+      if (files.length > 1) addFiles(files.slice(1));
+    } else addFiles(files);
+  });
+}
+
+function hasFiles(e) { return !!e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files"); }
+
+function cardAt(x, y) {
+  const hit = document.elementFromPoint(x, y);
+  const card = hit && hit.closest && hit.closest(".card");
+  if (!card) return null;
+  const i = Number(card.dataset.index);
+  return Number.isInteger(i) && items[i] ? i : null;
+}
+
+// ── Adding, replacing, moving, deleting ──────────────────────────────
+function addFiles(files) {
+  const accepted = files.filter((f) => checkFile(f));
+  if (!accepted.length) return;
+  const first = items.length;
+  const fresh = accepted.map((file) => ({
+    shot: { src: "", thumb: "", title: humanize(file.name), client: "", place: "", year: "", note: "" },
+    local: null, status: "uploading", progress: 0, file,
+  }));
+  items.push(...fresh);
+  selected = first;
+  renderNow();
+  fillPanel();
+  setStatus();
+  // One at a time, so progress is easy to follow and the connection isn't split.
+  (async () => { for (const it of fresh) await ingest(it, it.file); })();
+}
+
+function replaceItem(i, file) {
+  const it = items[i];
+  if (!it || !file || it.status === "uploading" || !checkFile(file)) return;
+  ingest(it, file, true);
+}
+
+async function ingest(it, file, isReplace = false) {
+  delete it.file;
+  if (!items.includes(it)) return; // deleted while queued
+  const before = { ...it.shot };
+  it.status = "uploading";
+  it.progress = 0;
+  it.abort = new AbortController();
+  const t = toast(file.name);
+  setStatus();
+  try {
+    const result = isVideo(file) ? await ingestVideo(it, file, t) : await ingestPhoto(it, file, t);
+    if (!items.includes(it)) return;
+    Object.assign(it.shot, result);
+    if (!result.video) delete it.shot.video;
+    delete it.shot.preview;
+    it.status = "ready";
+    t.done(isReplace ? "Replaced" : "Added");
+    if (isReplace) for (const k of ["src", "thumb", "video", "preview"]) if (before[k]) pendingDeletes.add(before[k]);
+    renderNow();
+    releaseLocal(it);
+    fillPanel();
+    scheduleSave(0);
+  } catch (err) {
+    if (err && err.name === "AbortError") { t.fail("Cancelled"); return; }
+    t.fail(friendlyError(err));
+    if (!items.includes(it)) return;
+    releaseLocal(it, true);
+    it.status = "ready";
+    if (!isReplace) {
+      const idx = items.indexOf(it);
+      items.splice(idx, 1);
+      if (selected !== null && selected >= items.length) selected = items.length ? items.length - 1 : null;
+    }
+    renderNow();
+    fillPanel();
+  } finally {
+    setStatus();
+  }
+}
+
+async function ingestPhoto(it, file, t) {
+  t.status("Preparing…");
+  const big = await resizeImage(file, PHOTO);
+  const small = await resizeImage(file, THUMB);
+  showLocal(it, { src: URL.createObjectURL(small.blob) });
+  t.status("Uploading…");
+  const name = slug(file.name);
+  const src = await uploadBlob(`portfolio/photos/${name}.${big.ext}`, big.blob, big.type, it, t, 0, 75);
+  const thumb = await uploadBlob(`portfolio/photos/${name}-thumb.${small.ext}`, small.blob, small.type, it, t, 75, 100);
+  return { src: src.url, thumb: thumb.url };
+}
+
+async function ingestVideo(it, file, t) {
+  t.status("Making poster…");
+  const poster = await makePoster(file);
+  if (poster.fallback) t.warn("This browser couldn't read a frame from the video, so it got a plain poster. MP4 (H.264) plays in every browser.");
+  else if (file.size > VIDEO_WARN) t.warn(`${Math.round(file.size / MB)} MB video. It will upload, but visitors wait longer for it to start.`);
+  const posterBig = await resizeImage(poster.blob, PHOTO);
+  const posterSmall = await resizeImage(poster.blob, THUMB);
+  showLocal(it, { src: URL.createObjectURL(posterSmall.blob), video: true });
+  const name = slug(file.name);
+  const type = file.type || "video/quicktime";
+  const ext = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" }[type] || "mp4";
+  if (!poster.fallback && file.size <= VIDEO_WARN) t.status("Uploading…");
+  const video = await uploadBlob(`portfolio/video/${name}.${ext}`, file, type, it, t, 0, 88);
+  const src = await uploadBlob(`portfolio/posters/${name}.${posterBig.ext}`, posterBig.blob, posterBig.type, it, t, 88, 96);
+  const thumb = await uploadBlob(`portfolio/posters/${name}-thumb.${posterSmall.ext}`, posterSmall.blob, posterSmall.type, it, t, 96, 100);
+  return { src: src.url, thumb: thumb.url, video: video.url };
+}
+
+// Show an in-browser preview on the frame while the real files upload.
+function showLocal(it, local) {
+  releaseLocal(it, true);
+  it.local = local;
+  renderNow();
+  fillPanel();
+}
+
+function releaseLocal(it, now = false) {
+  const url = it.local && it.local.src;
+  it.local = null;
+  if (url) setTimeout(() => URL.revokeObjectURL(url), now ? 0 : 4000);
+}
+
+function move(delta) {
+  if (selected === null) return;
+  const to = selected + delta;
+  if (to < 0 || to >= items.length) return;
+  [items[selected], items[to]] = [items[to], items[selected]];
+  selected = to;
+  renderNow();
+  fillPanel();
+  scheduleSave(0);
+}
+
+function deleteItem(i) {
+  const it = items[i];
+  if (!it) return;
+  if (it.status === "uploading" && it.abort) it.abort.abort();
+  releaseLocal(it, true);
+  for (const k of ["src", "thumb", "video", "preview"]) if (it.shot[k]) pendingDeletes.add(it.shot[k]);
+  items.splice(i, 1);
+  selected = null;
+  renderNow();
+  fillPanel();
+  scheduleSave(0);
+}
+
+// ── Render + save ────────────────────────────────────────────────────
+function displayShot(it) {
+  const s = { ...it.shot };
+  if (it.local) { s.src = it.local.src; s.thumb = it.local.src; if (it.local.video) s.video = "local"; }
+  return s;
+}
+
+function renderNow() {
+  clearTimeout(renderTimer); renderTimer = null;
+  A.render(items.map((it) => {
+    const s = displayShot(it);
+    // A new frame with nothing to show yet still gets a slot on the sphere.
+    if (!s.src) { s.src = PLACEHOLDER; s.thumb = PLACEHOLDER; }
+    return s;
+  }));
+}
+function scheduleRender() { clearTimeout(renderTimer); renderTimer = setTimeout(renderNow, 600); }
+function flushRender() { if (renderTimer) renderNow(); }
+
+function buildManifest() {
+  const shots = items.filter((it) => it.shot.src).map((it) => {
+    const s = {};
+    for (const k of SHOT_FIELDS) {
+      const v = it.shot[k];
+      if (v === undefined || v === null) continue;
+      if (typeof v === "string") {
+        const trimmed = v.trim();
+        if (!trimmed && !["title", "place", "note"].includes(k)) continue;
+        s[k] = trimmed;
+      } else s[k] = v;
+    }
+    return s;
+  });
+  return { ...clone(base), shots };
+}
+
+function scheduleSave(delay = SAVE_DELAY) {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { saveTimer = null; save(); }, delay);
+  setStatus();
+}
+
+async function save() {
+  if (saving) { saveAgain = true; return; }
+  if (!key) { lockOut(); return; }
+  saving = true;
+  setStatus();
+  const manifest = buildManifest();
+  try {
+    const r = await fetch("/api/portfolio/manifest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-admin-key": key },
+      body: JSON.stringify(manifest),
+      cache: "no-store",
+    });
+    if (r.status === 401) { saveFailed = true; lockOut(); return; }
+    if (!r.ok) {
+      let msg = "The server couldn't save the change.";
+      try { msg = (await r.json()).error || msg; } catch {}
+      throw new Error(msg);
+    }
+    saveFailed = false;
+    A.manifest = manifest;
+    await cleanUp(manifest);
+  } catch (err) {
+    saveFailed = true;
+    toast("Saving", { error: friendlyError(err) });
+  } finally {
+    saving = false;
+    if (saveAgain) { saveAgain = false; save(); }
+    setStatus();
+  }
+}
+
+// Delete replaced/removed Blob files that the saved manifest no longer uses.
+async function cleanUp(manifest) {
+  const live = JSON.stringify(manifest);
+  const stillUploading = JSON.stringify(items.map((it) => it.shot));
+  const urls = [...pendingDeletes].filter((u) => isBlobUrl(u) && !live.includes(u) && !stillUploading.includes(u));
+  [...pendingDeletes].filter((u) => !isBlobUrl(u) || live.includes(u)).forEach((u) => pendingDeletes.delete(u));
+  if (!urls.length) return;
+  try {
+    const r = await fetch("/api/portfolio/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-admin-key": key },
+      body: JSON.stringify({ urls }),
+    });
+    if (r.ok) urls.forEach((u) => pendingDeletes.delete(u));
+  } catch {}
+}
+
+// ── Intro film + avatar ──────────────────────────────────────────────
 function openMediaSettings() {
-  const m = archive.manifest;
+  const filmPreview = el("div", { class: "ed-preview wide" });
+  const avatarPreview = el("div", { class: "ed-preview wide" });
+  const paint = () => {
+    filmPreview.textContent = "";
+    if (base.intro && base.intro.video) filmPreview.appendChild(el("video", { src: base.intro.video, muted: "", loop: "", playsinline: "", autoplay: "", controls: "" }));
+    else filmPreview.textContent = "No intro film";
+    avatarPreview.textContent = "";
+    if (base.avatar) avatarPreview.appendChild(el("img", { src: base.avatar, alt: "" }));
+    else avatarPreview.textContent = "No avatar";
+  };
+  paint();
 
-  const filmPreview = el("div", { class: "ed-preview" });
-  if (m.intro && m.intro.video) {
-    filmPreview.appendChild(el("video", { src: m.intro.video, muted: "", loop: "", playsinline: "", autoplay: "", controls: "" }));
-  } else filmPreview.textContent = "No intro film";
   const filmBtn = el("button", { class: "ed-btn", type: "button" }, "Replace");
-  const filmSlot = el("div", { class: "ed-slot" },
-    el("h3", {}, "Intro film"), filmPreview,
-    el("p", {}, "MP4 or WebM, up to 150 MB. Under 30 MB loads best. Plays muted."),
-    el("div", {}, filmBtn));
-  filmBtn.addEventListener("click", () => pickFiles("video/mp4,video/webm", false, (f) => replaceIntro(f[0])));
-  dropZone(filmSlot, (files) => replaceIntro(files.find(isVideo)));
+  const filmSlot = el("div", { class: "ed-slot" }, el("h3", {}, "Intro film"), filmPreview,
+    el("p", {}, "MP4, MOV or WebM, up to 150 MB. Under 30 MB loads best. Plays muted."), el("div", {}, filmBtn));
+  filmBtn.addEventListener("click", () => pickFiles([...VIDEO_TYPES, ".mov"].join(","), false, (f) => replaceIntro(f[0], paint)));
+  slotDrop(filmSlot, (files) => replaceIntro(files.find(isVideo), paint));
 
-  const avatarPreview = el("div", { class: "ed-preview" });
-  if (m.avatar) avatarPreview.appendChild(el("img", { src: m.avatar, alt: "" }));
-  else avatarPreview.textContent = "No avatar";
   const avatarBtn = el("button", { class: "ed-btn", type: "button" }, "Replace");
-  const avatarSlot = el("div", { class: "ed-slot" },
-    el("h3", {}, "Avatar"), avatarPreview,
-    el("p", {}, "JPG, PNG or WebP. Shown in the top bar and the corner."),
-    el("div", {}, avatarBtn));
-  avatarBtn.addEventListener("click", () => pickFiles("image/jpeg,image/png,image/webp", false, (f) => replaceAvatar(f[0])));
-  dropZone(avatarSlot, (files) => replaceAvatar(files.find(isImage)));
+  const avatarSlot = el("div", { class: "ed-slot" }, el("h3", {}, "Avatar"), avatarPreview,
+    el("p", {}, "JPG, PNG or WebP. Shown in the top bar and the corner."), el("div", {}, avatarBtn));
+  avatarBtn.addEventListener("click", () => pickFiles(IMAGE_TYPES.join(","), false, (f) => replaceAvatar(f[0], paint)));
+  slotDrop(avatarSlot, (files) => replaceAvatar(files.find(isImage), paint));
 
   openDialog(el("div", { class: "ed-card wide" },
-    el("h2", {}, "Media settings"),
+    el("h2", {}, "Intro & avatar"),
     el("p", { class: "ed-sub" }, "Click Replace or drop a file onto a slot."),
     el("div", { class: "ed-slots" }, filmSlot, avatarSlot),
     el("div", { class: "ed-actions" }, closeButton("Done"))));
 }
 
-async function replaceIntro(file) {
+async function replaceIntro(file, repaint) {
   if (!file) return;
-  if (!isVideo(file)) { toast(file.name, { error: "The intro film must be an MP4 or WebM video." }); return; }
-  if (!(await ensureAuthorized())) return;
+  if (!isVideo(file)) { toast(file.name, { error: "The intro film must be an MP4, MOV or WebM video." }); return; }
+  if (!checkFile(file)) return;
   const t = toast(file.name);
-  if (file.size > VIDEO_WARN_BYTES) {
-    t.warn(`This video is ${(file.size / 1048576).toFixed(0)} MB. It will upload, but visitors will wait for it. Consider compressing it first.`);
-  }
   try {
-    const ext = file.type === "video/webm" ? "webm" : "mp4";
-    const result = await uploadFile(`archive/video/${slug(file.name)}.${ext}`, file, file.type, (p) => t.progress(p));
+    const type = file.type || "video/quicktime";
+    const ext = { "video/webm": "webm", "video/quicktime": "mov" }[type] || "mp4";
+    const result = await uploadBlob(`portfolio/video/intro-${slug(file.name)}.${ext}`, file, type, null, t, 0, 100);
     t.done("Uploaded");
-    const next = cloneManifest();
-    const old = next.intro && next.intro.video;
-    next.intro = Object.assign({}, next.intro, { video: result.url });
-    await saveAndReload(next, [old], "media");
-  } catch (err) {
-    t.fail(friendlyError(err));
-  }
+    if (base.intro && base.intro.video) pendingDeletes.add(base.intro.video);
+    base.intro = { ...(base.intro || {}), video: result.url };
+    repaint();
+    scheduleSave(0);
+  } catch (err) { t.fail(friendlyError(err)); }
 }
 
-async function replaceAvatar(file) {
+async function replaceAvatar(file, repaint) {
   if (!file) return;
   if (!isImage(file)) { toast(file.name, { error: "The avatar must be a JPG, PNG or WebP image." }); return; }
-  if (!(await ensureAuthorized())) return;
+  if (!checkFile(file)) return;
   const t = toast(file.name);
   try {
     const image = await resizeImage(file, AVATAR);
-    const result = await uploadFile(`archive/photos/avatar-${slug(file.name)}.${image.ext}`, image.blob, image.type, (p) => t.progress(p));
+    const result = await uploadBlob(`portfolio/photos/avatar-${slug(file.name)}.${image.ext}`, image.blob, image.type, null, t, 0, 100);
     t.done("Uploaded");
-    const next = cloneManifest();
-    const old = next.avatar;
-    next.avatar = result.url;
-    await saveAndReload(next, [old], "media");
-  } catch (err) {
-    t.fail(friendlyError(err));
-  }
+    if (base.avatar) pendingDeletes.add(base.avatar);
+    base.avatar = result.url;
+    for (const id of ["avatar", "home-logo"]) { const img = document.getElementById(id); if (img) { img.hidden = false; img.src = result.url; } }
+    repaint();
+    scheduleSave(0);
+  } catch (err) { t.fail(friendlyError(err)); }
 }
 
-// ── Upload + save plumbing ───────────────────────────────────────────
-async function ensureAuthorized() {
-  if (!password) { lockOut("You're not unlocked. Click Edit and enter the password."); return false; }
-  try {
-    if (await checkPassword(password)) return true;
-    lockOut();
-    setTimeout(() => location.reload(), 1800);
-    return false;
-  } catch {
-    toast("Edit mode", { error: "Couldn't reach the server. Check your connection and try again." });
-    return false;
-  }
-}
-
-async function uploadPhoto(file, t) {
-  if (!isImage(file)) throw new Error("type: Only JPG, PNG or WebP photos can be added.");
-  t.status("Preparing…");
-  const big = await resizeImage(file, PHOTO_SRC);
-  const small = await resizeImage(file, PHOTO_THUMB);
-  const base = slug(file.name);
-  t.status("Uploading…");
-  const src = await uploadFile(`archive/photos/${base}.${big.ext}`, big.blob, big.type, (p) => t.progress(p * 0.7));
-  const thumb = await uploadFile(`archive/photos/${base}-thumb.${small.ext}`, small.blob, small.type, (p) => t.progress(70 + p * 0.3));
-  return { src: src.url, thumb: thumb.url };
-}
-
-function uploadFile(pathname, body, contentType, onProgress) {
+// ── Upload plumbing ──────────────────────────────────────────────────
+function uploadBlob(pathname, body, contentType, it, t, from, to) {
   return upload(pathname, body, {
     access: "public",
-    handleUploadUrl: "/api/archive/upload",
-    clientPayload: password,
+    handleUploadUrl: "/api/portfolio/upload",
+    headers: { "x-admin-key": key || "" },
     contentType,
-    multipart: body.size > MULTIPART_FROM_BYTES,
-    onUploadProgress: (e) => onProgress(e.percentage),
+    multipart: body.size > MULTIPART_FROM,
+    abortSignal: it && it.abort ? it.abort.signal : undefined,
+    onUploadProgress: (e) => {
+      const p = from + (e.percentage / 100) * (to - from);
+      t.progress(p);
+      if (it) { it.progress = p; paintRing(it); }
+    },
   });
 }
 
-async function saveAndReload(manifest, oldUrls, reopen) {
-  const t = toast("Saving changes");
-  t.status("Saving…");
-  let response;
-  try {
-    response = await fetch("/api/archive/manifest", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-admin-password": password || "" },
-      body: JSON.stringify(manifest),
-      cache: "no-store",
-    });
-  } catch {
-    t.fail("Network problem. Your change wasn't saved. Check your connection and try again.");
-    return false;
+function checkFile(f) {
+  if (isImage(f)) {
+    if (f.size > MAX_IMAGE) { toast(f.name, { error: "Photos can be up to 15 MB." }); return false; }
+    return true;
   }
-  if (response.status === 401) { t.fail("Wrong password. Your change wasn't saved."); lockOut(); return false; }
-  if (!response.ok) {
-    let msg = "The server couldn't save the change.";
-    try { msg = (await response.json()).error || msg; } catch {}
-    t.fail(msg);
-    return false;
+  if (isVideo(f)) {
+    if (f.size > MAX_VIDEO) { toast(f.name, { error: "Videos can be up to 150 MB. Compress it first (see ARCHIVE-MEDIA.md)." }); return false; }
+    return true;
   }
-
-  // Only files in this site's Blob store are ever deleted (the server checks too).
-  const removable = (oldUrls || []).filter(isBlobUrl).filter((u) => !JSON.stringify(manifest).includes(u));
-  if (removable.length) {
-    try {
-      await fetch("/api/archive/delete", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-admin-password": password || "" },
-        body: JSON.stringify({ urls: removable }),
-      });
-    } catch {}
-  }
-
-  t.done("Saved. Reloading…");
-  try { if (reopen) sessionStorage.setItem(REOPEN_KEY, reopen); } catch {}
-  setTimeout(() => location.reload(), 400);
-  return true;
+  toast(f.name, { error: "Only JPG, PNG, WebP, MP4 or MOV files can be added." });
+  return false;
 }
 
 // Resize with canvas; WebP when the browser can encode it, otherwise JPEG.
@@ -531,11 +678,82 @@ async function resizeImage(file, { maxWidth, quality }) {
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(source, 0, 0, w, h);
   if (source.close) source.close();
-
   let blob = await new Promise((r) => canvas.toBlob(r, "image/webp", quality));
   if (!blob || blob.type !== "image/webp") blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", quality));
   if (!blob) throw new Error("decode: That image couldn't be processed.");
   return { blob, type: blob.type, ext: blob.type === "image/webp" ? "webp" : "jpg" };
+}
+
+// Poster still from the first frame that isn't (nearly) black. Falls back to
+// a plain titled card when the browser can't decode the video (e.g. HEVC MOV).
+async function makePoster(file) {
+  const url = URL.createObjectURL(file);
+  const v = document.createElement("video");
+  v.muted = true; v.playsInline = true; v.preload = "auto"; v.crossOrigin = "anonymous";
+  try {
+    v.src = url;
+    await once(v, "loadeddata", 15000);
+    const d = isFinite(v.duration) ? v.duration : 0;
+    const times = [...new Set([Math.min(1, d * 0.1), d * 0.25, d * 0.5, Math.min(0.1, d)].map((x) => +x.toFixed(2)))];
+    const w = v.videoWidth, h = v.videoHeight;
+    if (!w || !h) throw new Error("no frames");
+    const canvas = document.createElement("canvas");
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    for (const time of times) {
+      v.currentTime = time;
+      await once(v, "seeked", 8000);
+      ctx.drawImage(v, 0, 0, w, h);
+      if (frameLooksGood(ctx, w, h)) break;
+    }
+    const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
+    if (!blob) throw new Error("no poster");
+    return { blob, fallback: false };
+  } catch {
+    return { blob: await fallbackPoster(file.name), fallback: true };
+  } finally {
+    v.removeAttribute("src"); v.load();
+    URL.revokeObjectURL(url);
+  }
+}
+
+function frameLooksGood(ctx, w, h) {
+  const data = ctx.getImageData(0, 0, w, h).data;
+  const step = Math.max(4, Math.floor(data.length / 4 / 2000)) * 4;
+  let sum = 0, sumSq = 0, n = 0;
+  for (let i = 0; i < data.length; i += step) {
+    const y = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+    sum += y; sumSq += y * y; n++;
+  }
+  const mean = sum / n, sd = Math.sqrt(Math.max(0, sumSq / n - mean * mean));
+  return mean > 18 && sd > 8;
+}
+
+async function fallbackPoster(name) {
+  const c = document.createElement("canvas");
+  c.width = 1600; c.height = 900;
+  const x = c.getContext("2d");
+  const g = x.createLinearGradient(0, 0, 1600, 900);
+  g.addColorStop(0, "#0c0c0c"); g.addColorStop(1, "#06121c");
+  x.fillStyle = g; x.fillRect(0, 0, 1600, 900);
+  x.strokeStyle = "#35B7FF"; x.lineWidth = 4;
+  x.beginPath(); x.arc(800, 400, 70, 0, Math.PI * 2); x.stroke();
+  x.fillStyle = "#F5F2EA";
+  x.beginPath(); x.moveTo(780, 365); x.lineTo(780, 435); x.lineTo(838, 400); x.closePath(); x.fill();
+  x.font = "48px Georgia, serif"; x.textAlign = "center";
+  x.fillText(humanize(name), 800, 560);
+  return new Promise((r) => c.toBlob(r, "image/png"));
+}
+
+function once(target, event, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { cleanup(); reject(new Error("timeout")); }, ms);
+    const ok = () => { cleanup(); resolve(); };
+    const bad = () => { cleanup(); reject(new Error("media error")); };
+    const cleanup = () => { clearTimeout(timer); target.removeEventListener(event, ok); target.removeEventListener("error", bad); };
+    target.addEventListener(event, ok);
+    target.addEventListener("error", bad);
+  });
 }
 
 function friendlyError(err) {
@@ -543,14 +761,14 @@ function friendlyError(err) {
   const lower = text.toLowerCase();
   if (lower.startsWith("type:") || lower.startsWith("decode:")) return text.slice(text.indexOf(":") + 1).trim();
   if (lower.includes("too large") || lower.includes("filetoolarge") || lower.includes("maximum size")) {
-    return "File too big. Photos can be up to 25 MB and videos up to 150 MB.";
+    return "File too big. Photos can be up to 15 MB and videos up to 150 MB.";
   }
   if (lower.includes("content type") || lower.includes("contenttype")) return "That file type isn't allowed here.";
   if (lower.includes("isn't connected") || lower.includes("503")) {
     return "Blob storage isn't connected to this project yet, so files can't be uploaded.";
   }
   if (lower.includes("unauthorized") || lower.includes("401") || lower.includes("client token")) {
-    return "Upload refused. Check the password, and that a Blob store is connected to the project.";
+    return "Upload refused. Check the admin key, and that a Blob store is connected to the project.";
   }
   if (lower.includes("failed to fetch") || lower.includes("network") || lower.includes("load failed")) {
     return "Network problem. Check your connection and try again.";
@@ -559,12 +777,13 @@ function friendlyError(err) {
 }
 
 // ── Small helpers ────────────────────────────────────────────────────
-function readPassword() {
-  try { return sessionStorage.getItem(PASSWORD_KEY); } catch { return null; }
-}
 
-function isImage(f) { return !!f && ["image/jpeg", "image/png", "image/webp"].includes(f.type); }
-function isVideo(f) { return !!f && ["video/mp4", "video/webm"].includes(f.type); }
+function readKey() { try { return sessionStorage.getItem(KEY_STORE); } catch { return null; } }
+function clone(v) { return JSON.parse(JSON.stringify(v)); }
+function pick(s) { const o = {}; for (const k of SHOT_FIELDS) if (s[k] !== undefined) o[k] = s[k]; return o; }
+
+function isImage(f) { return !!f && IMAGE_TYPES.includes(f.type); }
+function isVideo(f) { return !!f && (VIDEO_TYPES.includes(f.type) || (!f.type && /\.mov$/i.test(f.name))); }
 
 function isBlobUrl(u) {
   if (typeof u !== "string") return false;
@@ -573,8 +792,8 @@ function isBlobUrl(u) {
 }
 
 function humanize(filename) {
-  const base = filename.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
-  return base ? base.replace(/\b\w/g, (c) => c.toUpperCase()) : "Untitled";
+  const b = filename.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
+  return b ? b.replace(/\b\w/g, (c) => c.toUpperCase()) : "Untitled";
 }
 
 function slug(filename) {
@@ -582,20 +801,43 @@ function slug(filename) {
 }
 
 function pickFiles(accept, multiple, onPick) {
-  const input = el("input", { type: "file", accept });
+  const input = el("input", { type: "file", accept, id: "ed-file-input", hidden: "" });
   input.multiple = multiple;
-  input.addEventListener("change", () => { const files = Array.from(input.files || []); if (files.length) onPick(files); });
+  input.addEventListener("change", () => {
+    const files = Array.from(input.files || []);
+    input.remove();
+    if (files.length) onPick(files);
+  });
+  document.getElementById("ed-file-input")?.remove();
+  document.body.appendChild(input);
   input.click();
 }
 
-function dropZone(node, onFiles) {
-  node.addEventListener("dragover", (e) => { e.preventDefault(); node.classList.add("over"); });
+function slotDrop(node, onFiles) {
+  node.addEventListener("dragover", (e) => { e.preventDefault(); e.stopPropagation(); node.classList.add("over"); });
   node.addEventListener("dragleave", () => node.classList.remove("over"));
   node.addEventListener("drop", (e) => {
     e.preventDefault();
+    e.stopPropagation();
     node.classList.remove("over");
     const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
     if (files.length) onFiles(files);
+  });
+}
+
+// Two-step delete: first click arms the button, second click deletes.
+function armDelete(button, action) {
+  let timer = null;
+  button.addEventListener("click", () => {
+    if (button.classList.contains("armed")) {
+      clearTimeout(timer);
+      button.classList.remove("armed"); button.textContent = "Delete";
+      action();
+      return;
+    }
+    button.classList.add("armed");
+    button.textContent = "Confirm delete";
+    timer = setTimeout(() => { button.classList.remove("armed"); button.textContent = "Delete"; }, 3500);
   });
 }
 
@@ -625,7 +867,7 @@ function toast(name, opts = {}) {
     progress(p) { const v = Math.max(0, Math.min(100, p)); fill.style.width = v + "%"; pct.textContent = Math.round(v) + "%"; },
     status(text) { msg.textContent = text; },
     warn(text) { node.classList.add("warn"); msg.textContent = text; },
-    done(text) { api.progress(100); node.classList.remove("warn"); node.classList.add("ok"); msg.textContent = text || "Done"; setTimeout(() => node.remove(), 5000); },
+    done(text) { api.progress(100); node.classList.remove("warn"); node.classList.add("ok"); msg.textContent = text || "Done"; setTimeout(() => node.remove(), 4000); },
     fail(text) { node.classList.remove("warn"); node.classList.add("error"); msg.textContent = text; pct.textContent = ""; setTimeout(() => node.remove(), 12000); },
   };
   if (opts.error) api.fail(opts.error);
@@ -641,4 +883,138 @@ function el(tag, attrs = {}, ...children) {
   }
   for (const c of children) if (c !== null && c !== undefined) node.append(c);
   return node;
+}
+
+function svg(tag, attrs = {}) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  return node;
+}
+function svgRoot(...children) {
+  const root = svg("svg", { viewBox: "0 0 36 36", "aria-hidden": "true" });
+  root.append(...children);
+  return root;
+}
+
+// ── Styles (injected only in edit mode) ──────────────────────────────
+function injectStyles() {
+  const style = document.createElement("style");
+  style.textContent = `
+  .ed-btn {
+    display: inline-flex; align-items: center; gap: .45rem; white-space: nowrap;
+    font: 500 .75rem/1 var(--sans); color: var(--paper);
+    padding: .55rem .9rem; border-radius: 999px;
+    border: 1px solid var(--line-strong); background: rgba(5,5,5,.8);
+    cursor: pointer; transition: border-color .25s, color .25s, background .25s;
+  }
+  .ed-btn:hover { border-color: var(--signal); color: var(--signal); }
+  .ed-btn.primary { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+  .ed-btn.primary:hover { background: var(--signal); border-color: var(--signal); color: var(--ink); }
+  .ed-btn.danger:hover, .ed-btn.armed { border-color: #ff6b5e; color: #ff6b5e; }
+  .ed-btn[disabled] { opacity: .4; pointer-events: none; }
+
+  body.editing #manage { border-color: var(--signal); color: var(--signal); }
+  body.editing #intro, body.editing #colophon { opacity: 0 !important; visibility: hidden; }
+
+  #ed-bar {
+    position: fixed; left: 50%; transform: translateX(-50%); z-index: 70;
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+    display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; justify-content: center;
+    max-width: calc(100vw - 2rem); padding: .45rem; border-radius: 999px;
+    background: rgba(0,0,0,.82); backdrop-filter: blur(12px);
+    border: 1px solid rgba(53,183,255,.35); box-shadow: 0 10px 40px rgba(0,0,0,.6);
+    font: 500 .75rem/1 var(--sans);
+  }
+  #ed-bar .ed-label { display: inline-flex; align-items: center; gap: .5rem; padding: 0 .6rem; color: var(--paper); letter-spacing: .04em; }
+  #ed-bar .ed-label::before { content: ""; width: 7px; height: 7px; border-radius: 99px; background: var(--signal); box-shadow: 0 0 10px var(--signal); }
+  .ed-status { color: var(--muted); padding: 0 .6rem; min-width: 8.5rem; text-align: center; }
+  .ed-status.bad { color: #ff8a80; }
+  @media (max-width: 640px) {
+    #ed-bar { border-radius: 14px; }
+    #ed-bar .ed-label { display: none; }
+    .ed-status { order: 10; flex-basis: 100%; padding: .25rem 0 0; }
+  }
+
+  .card.ed-selected { border-color: var(--signal); box-shadow: 0 0 0 2px var(--signal), 0 0 40px rgba(53,183,255,.45); }
+  .card.ed-target { border-color: var(--signal); box-shadow: 0 0 0 3px var(--signal), 0 0 60px rgba(53,183,255,.7); }
+  .card.ed-target img { opacity: .55; }
+  .card.ed-uploading img { opacity: .5; }
+  .ed-ring { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; transform: translate(-50%,-50%); display: grid; place-items: center; pointer-events: none; }
+  .ed-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+  .ed-ring circle { fill: none; stroke-width: 2.6; }
+  .ed-ring .bg { stroke: rgba(245,242,234,.18); }
+  .ed-ring .fg { stroke: var(--signal); stroke-linecap: round; stroke-dasharray: 0 100; transition: stroke-dasharray .2s; }
+  .ed-ring span { font: 600 .6rem/1 var(--sans); color: var(--paper); font-variant-numeric: tabular-nums; text-shadow: 0 1px 4px #000; }
+
+  #ed-drop {
+    position: fixed; inset: 0; z-index: 60; pointer-events: none;
+    display: grid; place-items: end center; padding-bottom: 6.5rem;
+    border: 2px dashed rgba(53,183,255,.6); background: rgba(5,12,20,.35);
+    opacity: 0; transition: opacity .2s;
+  }
+  #ed-drop.on { opacity: 1; }
+  #ed-drop div { display: grid; gap: .35rem; text-align: center; padding: 1rem 1.4rem; border-radius: 12px; background: rgba(0,0,0,.8); border: 1px solid var(--line-strong); }
+  #ed-drop strong { font: 400 1.6rem/1.1 var(--serif); color: var(--paper); }
+  #ed-drop span { font: 400 .75rem/1.4 var(--sans); color: var(--muted); }
+
+  #ed-panel {
+    position: fixed; z-index: 65; right: clamp(1rem,3vw,2rem);
+    top: calc(5rem + env(safe-area-inset-top, 0px)); bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    width: min(21rem, calc(100vw - 2rem)); overflow-y: auto;
+    background: rgba(0,0,0,.88); backdrop-filter: blur(14px);
+    border: 1px solid var(--line-strong); border-radius: 6px; padding: 1rem;
+    font: 400 .85rem/1.5 var(--sans);
+  }
+  @media (max-width: 640px) {
+    #ed-panel { left: 1rem; right: 1rem; width: auto; top: auto; max-height: 55vh; bottom: calc(7rem + env(safe-area-inset-bottom, 0px)); }
+  }
+  .ed-panel-head { display: flex; align-items: center; gap: .6rem; margin-bottom: .75rem; }
+  .ed-kind { font: 500 .7rem/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--signal); }
+  .ed-pos { color: var(--muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+  .ed-x { margin-left: auto; width: 28px; height: 28px; border-radius: 99px; border: 1px solid var(--line-strong); font-size: 1rem; line-height: 1; }
+  .ed-x:hover { border-color: var(--signal); color: var(--signal); }
+  .ed-preview { position: relative; aspect-ratio: 16/10; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; display: grid; place-items: center; color: var(--muted); font-size: .75rem; margin-bottom: .75rem; }
+  .ed-preview img, .ed-preview video { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .ed-badge { position: absolute; left: .5rem; bottom: .5rem; padding: .25rem .5rem; border-radius: 99px; background: rgba(0,0,0,.75); color: var(--paper); font-size: .7rem; }
+  .ed-row { display: flex; gap: .4rem; align-items: center; margin-bottom: 1rem; }
+  .ed-grow { flex: 1; }
+  .ed-two { display: grid; grid-template-columns: 1fr 6rem; gap: .6rem; }
+  .ed-field { display: grid; gap: .3rem; margin-bottom: .8rem; }
+  .ed-field span { font-size: .72rem; color: var(--muted); letter-spacing: .02em; }
+  .ed-field input, .ed-field textarea {
+    width: 100%; font: 400 .9rem/1.4 var(--sans); color: var(--paper);
+    background: var(--panel); border: 1px solid var(--line-strong); border-radius: 3px; padding: .55rem .65rem;
+  }
+  .ed-field textarea { resize: vertical; min-height: 5rem; }
+  .ed-field input:focus, .ed-field textarea:focus { outline: none; border-color: var(--signal); }
+
+  .ed-dialog { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 1rem; background: rgba(0,0,0,.72); backdrop-filter: blur(6px); }
+  .ed-card { width: min(100%, 28rem); max-height: calc(100vh - 2rem); overflow-y: auto; background: #000; border: 1px solid var(--line-strong); border-radius: 6px; padding: 1.5rem; font: 400 .875rem/1.5 var(--sans); }
+  .ed-card.wide { width: min(100%, 46rem); }
+  .ed-card h2 { font: 400 1.6rem/1.1 var(--serif); margin-bottom: .35rem; }
+  .ed-sub { color: var(--muted); font-size: .8rem; margin-bottom: 1.25rem; }
+  .ed-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .5rem; }
+  .ed-error { color: #ff8a80; font-size: .8rem; min-height: 1.2em; margin-bottom: .5rem; }
+  .ed-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 640px) { .ed-slots { grid-template-columns: 1fr; } }
+  .ed-slot { border: 1px solid var(--line); border-radius: 3px; padding: 1rem; display: grid; gap: .75rem; align-content: start; }
+  .ed-slot.over { border-color: var(--signal); background: rgba(53,183,255,.05); }
+  .ed-slot h3 { font: 500 .8rem/1 var(--sans); letter-spacing: .04em; }
+  .ed-slot p { color: var(--muted); font-size: .75rem; }
+  .ed-slot .ed-preview { margin: 0; }
+
+  #ed-toasts { position: fixed; left: clamp(1rem,3vw,2rem); bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); z-index: 95; display: grid; gap: .5rem; width: min(22rem, calc(100vw - 2rem)); pointer-events: none; }
+  .ed-toast { pointer-events: auto; background: #000; border: 1px solid var(--line-strong); border-radius: 4px; padding: .7rem .85rem; font: 400 .78rem/1.4 var(--sans); }
+  .ed-toast .name { display: flex; justify-content: space-between; gap: .75rem; color: var(--paper); }
+  .ed-toast .name span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ed-toast .name span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
+  .ed-toast .bar { margin-top: .5rem; height: 2px; background: var(--line); overflow: hidden; }
+  .ed-toast .bar i { display: block; height: 100%; width: 0; background: var(--signal); transition: width .2s; }
+  .ed-toast .msg { margin-top: .4rem; color: var(--muted); }
+  .ed-toast.error { border-color: #ff6b5e; }
+  .ed-toast.error .msg { color: #ff8a80; }
+  .ed-toast.warn .msg { color: #ffd28a; }
+  .ed-toast.ok .bar i { background: #6fdc9b; }
+  `;
+  document.head.appendChild(style);
 }

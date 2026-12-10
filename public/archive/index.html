@@ -258,6 +258,30 @@
   #earth .spin.clouds{animation-duration:62s}
   @keyframes earthSpin{from{transform:translateX(-200px)}to{transform:translateX(0)}}
   @media (prefers-reduced-motion:reduce){#moon .drift{animation:none}#earth .spin{animation:none}}
+
+  /* ── Video frames ── */
+  .card.is-video::after {
+    content: ""; position: absolute; right: 8px; bottom: 8px; width: 24px; height: 24px; border-radius: 999px;
+    border: 1px solid var(--line-strong); background: rgba(5,5,5,.6) no-repeat 55% 50% / 9px
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M0 0l10 6-10 6z' fill='%23F5F2EA'/%3E%3C/svg%3E");
+    pointer-events: none;
+  }
+  #lb-video {
+    max-width: 100%; max-height: calc(100vh - 9rem); background: #000;
+    border: 1px solid var(--line-strong); border-radius: 3px;
+  }
+  @media (max-width: 760px) { #lb-video { max-height: 58vh; } }
+
+  /* ── Manage pill + edit-mode ring (edit.js adds the rest) ── */
+  #manage svg { width: 13px; height: 13px; flex: none; }
+  #viewport::after {
+    content: ""; position: absolute; left: 50%; top: 50%;
+    width: var(--sphere-d, 0px); height: var(--sphere-d, 0px); transform: translate(-50%, -50%);
+    border-radius: 50%; border: 1px solid rgba(53, 183, 255, 0.38);
+    box-shadow: inset 0 0 80px rgba(53, 183, 255, 0.08), 0 0 40px rgba(53, 183, 255, 0.08);
+    opacity: 0; transition: opacity 0.6s var(--ease); pointer-events: none;
+  }
+  body.editing #viewport::after { opacity: 1; }
 </style>
 </head>
 <body>
@@ -341,6 +365,7 @@
     <span class="wordmark" id="top-mark"></span>
   </a>
   <div id="top-actions">
+    <button class="pill" id="manage" type="button" aria-label="Manage portfolio"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M11 2.5l2.5 2.5L5.5 13H3v-2.5z"/></svg><span class="long">Manage</span></button>
     <button class="pill" id="open-grid" type="button">Index <span class="long">view</span></button>
     <button class="pill" id="open-menu" type="button" aria-haspopup="dialog">Menu</button>
   </div>
@@ -373,7 +398,7 @@
     <button class="pill" type="button" data-close>Close</button>
   </div>
   <div id="lb-body">
-    <div id="lb-figure"><img id="lb-img" alt=""></div>
+    <div id="lb-figure"><img id="lb-img" alt=""><video id="lb-video" controls playsinline preload="metadata" hidden></video></div>
     <div id="lb-meta">
       <span class="kicker" id="lb-place"></span>
       <h2 id="lb-title"></h2>
@@ -401,14 +426,30 @@
   "use strict";
 
   // The saved manifest (Vercel Blob, via the API) wins; the static file is the fallback.
-  var MANIFEST_URL = "/api/archive/manifest";
+  var MANIFEST_URL = "/api/portfolio/manifest";
   var FALLBACK_MANIFEST_URL = "/archive/manifest.json";
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var $ = function (id) { return document.getElementById(id); };
-  // Edit mode only exists with ?edit=1. Without it, no edit code is loaded.
-  var EDIT_MODE = new URLSearchParams(location.search).get("edit") === "1";
+  // Edit mode (edit.js) is only downloaded after "Manage" is clicked, or when
+  // this tab already holds the admin key. ?edit=1 opens the unlock form.
+  var KEY_STORE = "portfolio-admin-key";
+  var ASK_UNLOCK = new URLSearchParams(location.search).get("edit") === "1";
   var editUnlocked = false;
-  if (EDIT_MODE) { try { editUnlocked = !!sessionStorage.getItem("archive-admin"); } catch (e) {} }
+  try { editUnlocked = !!sessionStorage.getItem(KEY_STORE); } catch (e) {}
+
+  // The hooks edit.js uses. Visitors never set any of the on* callbacks.
+  var A = window.__archive = {
+    manifest: null,
+    render: function (list) { return render(list); },
+    openGrid: function () { showPanel("grid"); },
+    closePanel: function () { closePanel(); },
+    setHold: function (on) { sphereState.hold = !!on; },
+    cardEl: function (i) { return sphereState.cards[i] ? sphereState.cards[i].el : null; },
+    onFrameClick: null,   // (index) => true to handle the click instead of opening the lightbox
+    afterRender: null     // () => void, after the sphere and grid are rebuilt
+  };
+  var markReady;
+  A.ready = new Promise(function (r) { markReady = r; });
 
   function getJson(url) {
     return fetch(url, { cache: "no-store" }).then(function (r) {
@@ -437,20 +478,60 @@
     el.appendChild(em);
   }
 
-  function start(data) {
-    var rawManifest = JSON.parse(JSON.stringify(data));
-    var site = data.site || {};
-    var shots = (data.shots || []).filter(function (s) { return s && s.src; }).map(function (s) {
+  // Manifest shots → what the page draws. For a video, src is its poster.
+  function normalize(list) {
+    return (list || []).filter(function (s) { return s && s.src; }).map(function (s) {
       return {
         src: s.src,
         thumb: s.thumb || s.src,
+        video: s.video || "",
         title: s.title || "",
+        client: s.client || "",
         place: s.place || "",
+        year: s.year || "",
         note: s.note || "",
         tall: typeof s.tall === "boolean" ? s.tall : null,
         w: 0, h: 0
       };
     });
+  }
+
+  // Learn each thumbnail's shape (cached by URL), reporting progress.
+  var dims = {};
+  function measure(shots, onEach) {
+    return Promise.all(shots.map(function (shot) {
+      return new Promise(function (resolve) {
+        var known = dims[shot.thumb];
+        if (known) { shot.w = known[0]; shot.h = known[1]; if (onEach) onEach(); resolve(); return; }
+        var img = new Image();
+        img.decoding = "async";
+        img.onload = function () { shot.w = img.naturalWidth; shot.h = img.naturalHeight; dims[shot.thumb] = [shot.w, shot.h]; done(); };
+        img.onerror = done;
+        function done() { if (onEach) onEach(); resolve(); }
+        img.src = shot.thumb;
+      });
+    }));
+  }
+
+  function layoutShots(shots) {
+    shots.forEach(function (s) { if (s.tall === null) s.tall = s.h > s.w; });
+    buildSphere(shots);
+    buildGrid(shots);
+    if (A.afterRender) A.afterRender();
+  }
+
+  // Rebuild the sphere and grid in place from a new list of shots (edit mode).
+  var renderToken = 0;
+  function render(list) {
+    var token = ++renderToken;
+    var shots = normalize(list);
+    return measure(shots).then(function () { if (token === renderToken) layoutShots(shots); });
+  }
+
+  function start(data) {
+    A.manifest = JSON.parse(JSON.stringify(data));
+    var site = data.site || {};
+    var shots = normalize(data.shots);
     var parts = site.nameParts && site.nameParts.length ? site.nameParts : ["Linc", "Productions"];
 
     // ── Text content from the manifest ──
@@ -491,26 +572,16 @@
     };
     setProgress();
 
-    var preloads = shots.map(function (shot) {
-      return new Promise(function (resolve) {
-        var img = new Image();
-        img.decoding = "async";
-        img.onload = function () { shot.w = img.naturalWidth; shot.h = img.naturalHeight; done(); };
-        img.onerror = done;
-        function done() { loaded++; setProgress(); resolve(); }
-        img.src = shot.thumb;
-      });
-    });
+    var preloads = measure(shots, function () { loaded++; setProgress(); });
     var minSplash = new Promise(function (r) { setTimeout(r, reduceMotion ? 200 : 1200); });
 
-    Promise.all([Promise.all(preloads), minSplash]).then(function () {
-      shots.forEach(function (s) { if (s.tall === null) s.tall = s.h > s.w; });
-      buildSphere(shots);
-      buildGrid(shots);
+    Promise.all([preloads, minSplash]).then(function () {
+      layoutShots(shots);
+      markReady();
       $("splash").classList.add("done");
-      // While editing (unlocked), skip the intro so each save reloads straight to the archive.
-      playIntro(EDIT_MODE && editUnlocked ? null : data.intro, reveal);
-      if (EDIT_MODE) loadEditMode(rawManifest);
+      // While this tab holds the admin key, skip the intro and go straight to the archive.
+      playIntro(editUnlocked ? null : data.intro, reveal);
+      if (editUnlocked || ASK_UNLOCK) loadEditMode(ASK_UNLOCK && !editUnlocked);
     });
   }
 
@@ -569,26 +640,34 @@
 
   function reveal() { document.body.classList.add("ready"); }
 
-  // ── Edit mode loader (only with ?edit=1) ──
-  function loadEditMode(manifest) {
-    window.__archive = {
-      manifest: manifest,
-      openGrid: function () { showPanel("grid"); },
-      closePanel: closePanel
-    };
+  // ── Edit mode loader: edit.js is fetched only when needed ──
+  var editorRequested = false;
+  function loadEditMode(askUnlock) {
+    A.askUnlock = !!askUnlock;
+    if (editorRequested) { if (A.onManage) A.onManage(); return; }
+    editorRequested = true;
     var s = document.createElement("script");
     s.type = "module";
     s.src = "/archive/edit.js";
     document.body.appendChild(s);
   }
+  $("manage").addEventListener("click", function () { loadEditMode(true); });
+
+  function frameClick(i) {
+    if (A.onFrameClick && A.onFrameClick(i)) return;
+    openLightbox(i);
+  }
 
   // ── Fibonacci sphere of cards ──
-  var sphereState = { rx: -8, ry: 0, vx: 0, vy: 0, cards: [], dragging: false };
+  var sphereState = { rx: -8, ry: 0, vx: 0, vy: 0, cards: [], dragging: false, hold: false };
+  var sphereBound = false;
 
   function buildSphere(shots) {
     var sphere = $("sphere");
     var n = shots.length;
     var golden = Math.PI * (3 - Math.sqrt(5));
+    sphere.textContent = "";
+    sphereState.cards = [];
 
     shots.forEach(function (shot, i) {
       var y = n === 1 ? 0 : 1 - (i / (n - 1)) * 2;
@@ -596,17 +675,20 @@
       var theta = golden * i;
       var card = document.createElement("button");
       card.type = "button";
-      card.className = "card" + (shot.tall ? " tall" : "");
+      card.className = "card" + (shot.tall ? " tall" : "") + (shot.video ? " is-video" : "");
+      card.dataset.index = i;
       card.setAttribute("aria-label", "Open " + (shot.title || "frame " + (i + 1)));
       var img = document.createElement("img");
       img.src = shot.thumb; img.alt = ""; img.draggable = false; img.decoding = "async";
       card.appendChild(img);
-      card.addEventListener("click", function () { if (!sphereState.moved) openLightbox(i); });
+      card.addEventListener("click", function () { if (!sphereState.moved) frameClick(i); });
       sphere.appendChild(card);
       sphereState.cards.push({ el: card, nx: Math.cos(theta) * r, ny: y, nz: Math.sin(theta) * r, tall: shot.tall });
     });
 
     layoutSphere();
+    if (sphereBound) return;
+    sphereBound = true;
     window.addEventListener("resize", layoutSphere);
     bindDrag();
     requestAnimationFrame(tick);
@@ -618,6 +700,7 @@
     var R = n === 1 ? 0 : base * (window.innerWidth < 760 ? 0.42 : 0.36);
     var cardW = Math.max(96, Math.min(220, base * (n > 12 ? 0.15 : 0.2)));
     sphereState.R = R;
+    $("viewport").style.setProperty("--sphere-d", Math.round(2 * R + cardW * 1.3) + "px");
     sphereState.cards.forEach(function (c) {
       var w = c.tall ? cardW * 0.74 : cardW;
       var h = c.tall ? w * 1.5 : w * 0.75;
@@ -637,7 +720,7 @@
     if (!s.dragging) {
       s.ry += s.vy; s.rx += s.vx;
       s.vy *= 0.95; s.vx *= 0.95;
-      if (!reduceMotion && Math.abs(s.vy) < 0.04) s.ry += 0.06;
+      if (!reduceMotion && !s.hold && Math.abs(s.vy) < 0.04) s.ry += 0.06;
     }
     s.rx = Math.max(-60, Math.min(60, s.rx));
     $("sphere").style.transform = "rotateX(" + s.rx + "deg) rotateY(" + s.ry + "deg)";
@@ -691,6 +774,7 @@
   function buildGrid(shots) {
     allShots = shots;
     var list = $("grid-list");
+    list.textContent = "";
     $("grid-title").textContent = "Index · " + shots.length + (shots.length === 1 ? " frame" : " frames");
     shots.forEach(function (shot, i) {
       var tile = document.createElement("button");
@@ -701,7 +785,7 @@
       var h = document.createElement("h3"); h.textContent = shot.title;
       var p = document.createElement("p"); p.textContent = shot.place;
       tile.appendChild(box); tile.appendChild(h); tile.appendChild(p);
-      tile.addEventListener("click", function () { openLightbox(i); });
+      tile.addEventListener("click", function () { frameClick(i); });
       list.appendChild(tile);
     });
   }
@@ -720,6 +804,7 @@
   }
   function closePanel() {
     if (!openPanel) return;
+    $("lb-video").pause();
     openPanel.classList.remove("open");
     openPanel = null;
     document.body.classList.remove("lit", "gridview");
@@ -736,9 +821,18 @@
     if (!allShots.length) return;
     current = (i + allShots.length) % allShots.length;
     var shot = allShots[current];
-    var img = $("lb-img");
-    img.src = shot.src; img.alt = shot.title;
-    $("lb-place").textContent = shot.place;
+    var img = $("lb-img"), video = $("lb-video");
+    video.pause();
+    if (shot.video) {
+      img.hidden = true; img.removeAttribute("src");
+      video.hidden = false; video.poster = shot.src; video.src = shot.video;
+      video.setAttribute("aria-label", shot.title);
+    } else {
+      video.hidden = true; video.removeAttribute("src"); video.load();
+      img.hidden = false; img.src = shot.src; img.alt = shot.title;
+    }
+    // Category, plus client and year when they're set.
+    $("lb-place").textContent = [shot.place, shot.client, shot.year].filter(Boolean).join(" · ");
     $("lb-title").textContent = shot.title;
     $("lb-note").textContent = shot.note;
     $("lb-count").textContent = String(current + 1).padStart(2, "0") + " / " + String(allShots.length).padStart(2, "0");
