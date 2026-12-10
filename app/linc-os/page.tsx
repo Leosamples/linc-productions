@@ -1,5 +1,19 @@
+import fs from "fs";
+import path from "path";
 import Link from "next/link";
 import Reveal from "@/components/Reveal";
+import IrisBackdrop, { type IrisOverride } from "@/components/iris/IrisBackdrop";
+
+// Optional high-res base layer for the iris: drop a Higgsfield (or any) macro
+// eye render at public/images/portal-eye.jpg or public/images/portal-eye.mp4
+// and redeploy. It is blended under the procedural fibers with the same mouse
+// parallax. Frame the pupil at about 68% across, 48% down. Not required.
+function irisOverride(): IrisOverride {
+  const dir = path.join(process.cwd(), "public", "images");
+  if (fs.existsSync(path.join(dir, "portal-eye.jpg"))) return { kind: "image", src: "/images/portal-eye.jpg" };
+  if (fs.existsSync(path.join(dir, "portal-eye.mp4"))) return { kind: "video", src: "/images/portal-eye.mp4" };
+  return null;
+}
 
 const LOOP = [
   { name: "Discovery", desc: "Where we meet your business." },
@@ -22,7 +36,8 @@ const ORGANIZES = [
 export default function LincOsPage() {
   return (
     <>
-      <section className="container-edit py-20 md:py-28">
+      <IrisBackdrop override={irisOverride()} />
+      <section className="container-edit py-20 md:py-28 [text-shadow:0_1px_14px_rgba(0,0,0,0.65)]">
         <Reveal>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted">
             <span>/ Client Portal</span>
@@ -58,7 +73,7 @@ export default function LincOsPage() {
 
       <div className="rule" />
 
-      <section className="container-edit py-20 md:py-28">
+      <section className="container-edit py-20 md:py-28 [text-shadow:0_1px_14px_rgba(0,0,0,0.65)]">
         <Reveal>
           <span className="kicker">What It Organizes</span>
           <h2 className="mt-4 max-w-xl font-serif text-3xl text-paper md:text-4xl">
@@ -67,7 +82,7 @@ export default function LincOsPage() {
         </Reveal>
         <div className="mt-12 grid gap-6 sm:grid-cols-3">
           {ORGANIZES.map((o) => (
-            <div key={o.title} className="rounded-sm border border-line p-7">
+            <div key={o.title} className="rounded-sm border border-white/10 bg-ink/45 p-7 backdrop-blur-md">
               <h3 className="font-serif text-lg text-paper">{o.title}</h3>
               <p className="mt-3 text-sm leading-relaxed text-muted">{o.desc}</p>
             </div>
@@ -77,7 +92,7 @@ export default function LincOsPage() {
 
       <div className="rule" />
 
-      <section className="container-edit py-20 md:py-28">
+      <section className="container-edit py-20 md:py-28 [text-shadow:0_1px_14px_rgba(0,0,0,0.65)]">
         <Reveal>
           <span className="kicker">The Nine-Stage Loop</span>
           <h2 className="mt-4 max-w-xl font-serif text-3xl text-paper md:text-4xl">
@@ -89,9 +104,9 @@ export default function LincOsPage() {
           </p>
         </Reveal>
 
-        <ol className="mt-12 grid gap-px overflow-hidden rounded-sm bg-line sm:grid-cols-3">
+        <ol className="mt-12 grid gap-px overflow-hidden rounded-sm border border-white/10 bg-white/10 backdrop-blur-md sm:grid-cols-3">
           {LOOP.map((step, i) => (
-            <li key={step.name} className="bg-ink p-6">
+            <li key={step.name} className="bg-ink/70 p-6">
               <span className="font-serif text-sm text-signal">{String(i + 1).padStart(2, "0")}</span>
               <div className="mt-1 text-sm text-paper">{step.name}</div>
               <div className="mt-1 text-xs text-muted">{step.desc}</div>

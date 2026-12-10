@@ -252,3 +252,32 @@ body:has(.sun-rise) footer{background:linear-gradient(180deg,rgba(5,5,5,.3),rgba
   .wwb-topline{display:none}
   .wwb-orbit,.wwb-live i{animation:none}
 }
+
+/* ── /linc-os iris backdrop (components/iris) ─────────────────────────
+   CSS fallback: shown until the first WebGL frame, and kept when WebGL2
+   is unavailable or the context is lost. Pupil at 68% x, 48% y. */
+.iris-fallback {
+  position: absolute;
+  left: calc(68vw - 130vmax);
+  top: calc(48vh - 130vmax);
+  width: 260vmax;
+  height: 260vmax;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle closest-side at 50% 50%, #000 0 7.6%, rgba(0,0,0,.85) 8.2%, rgba(0,0,0,0) 11%),
+    repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,.05) 0 .35deg, rgba(0,0,0,.08) .35deg .8deg, rgba(255,255,255,0) .8deg 1.3deg),
+    radial-gradient(circle closest-side at 50% 50%,
+      #1B7F9E 9%, #35B7FF 13%, #1B7F9E 17%,
+      #2a5fe8 20%, #6f86ff 25%, #2348c8 30%,
+      #7A4B2A 34%, #C58B5B 38%, #7A4B2A 42%,
+      #0d3338 45%, #041416 48.5%, #020607 56%);
+  animation: iris-spin 240s linear infinite;
+  transition: opacity .8s ease;
+}
+.iris-canvas { opacity: 0; transition: opacity .8s ease; }
+.iris-root[data-gl="on"] .iris-canvas { opacity: 1; }
+.iris-root[data-gl="on"] .iris-fallback { opacity: 0; animation-play-state: paused; }
+@keyframes iris-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .iris-fallback { animation: none; }
+}
