@@ -5,17 +5,38 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-const POSTER = "/video/studio/podcast-poster.jpg";
-const PREVIEW = "/video/studio/podcast-preview.mp4";
-const FULL = "/video/studio/podcast.mp4";
+export type StudioVideo = {
+  poster: string;
+  preview: string;
+  full: string;
+  /** CSS object-position for the poster in the 4:3 frame (keeps e.g. a logo in view). */
+  posterPosition?: string;
+  /**
+   * The bottom of the frame carries something that must stay visible (e.g. an
+   * on-screen disclaimer): the play badge moves to the top and the preview
+   * isn't zoomed on hover.
+   */
+  keepBottomClear?: boolean;
+};
 
 /**
- * Studio "Podcast" card: poster by default, muted preview loop on hover
+ * Studio work card with video: poster by default, muted preview loop on hover
  * (desktop pointer, motion allowed), and a full-screen player with sound on
  * click. Nothing video-related downloads until it's needed: the preview on
  * first hover, the full episode only when the player opens.
  */
-export default function PodcastCard({ tagline, description }: { tagline: string; description: string }) {
+export default function StudioVideoCard({
+  name,
+  tagline,
+  description,
+  video,
+}: {
+  name: string;
+  tagline: string;
+  description: string;
+  video: StudioVideo;
+}) {
+  const { poster, preview, full, posterPosition, keepBottomClear } = video;
   const [hoverPreview, setHoverPreview] = useState(false);
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
   const [previewVisible, setPreviewVisible] = useState(false);
@@ -52,7 +73,7 @@ export default function PodcastCard({ tagline, description }: { tagline: string;
   const onEnter = () => {
     if (!hoverPreview || open) return;
     hovering.current = true;
-    if (!previewSrc) setPreviewSrc(PREVIEW); // first hover: the effect above starts it
+    if (!previewSrc) setPreviewSrc(preview); // first hover: the effect above starts it
     else playPreview();
   };
 
@@ -84,14 +105,15 @@ export default function PodcastCard({ tagline, description }: { tagline: string;
           setOpen(true);
         }}
         className="relative block aspect-[4/3] w-full overflow-hidden focus-ring"
-        aria-label="Play the podcast reel"
+        aria-label={`Play the ${name.toLowerCase()} video`}
         aria-haspopup="dialog"
       >
         <Image
-          src={POSTER}
+          src={poster}
           alt=""
           fill
           sizes="(min-width: 640px) 50vw, 100vw"
+          style={posterPosition ? { objectPosition: posterPosition } : undefined}
           className="object-cover transition-transform duration-700 group-hover:scale-105"
         />
         {previewSrc && (
@@ -105,14 +127,14 @@ export default function PodcastCard({ tagline, description }: { tagline: string;
             aria-hidden="true"
             tabIndex={-1}
             onPlaying={() => hovering.current && setPreviewVisible(true)}
-            className={`pointer-events-none absolute inset-0 h-full w-full scale-105 object-cover transition-opacity duration-500 ${
+            className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${keepBottomClear ? "" : "scale-105"} transition-opacity duration-500 ${
               previewVisible ? "opacity-100" : "opacity-0"
             }`}
           />
         )}
         <span
           aria-hidden="true"
-          className={`absolute bottom-4 left-4 flex items-center gap-2 rounded-full border border-paper/25 bg-ink/60 px-3 py-1.5 text-xs text-paper backdrop-blur-sm transition-opacity duration-300 ${
+          className={`absolute ${keepBottomClear ? "top-4" : "bottom-4"} left-4 flex items-center gap-2 rounded-full border border-paper/25 bg-ink/60 px-3 py-1.5 text-xs text-paper backdrop-blur-sm transition-opacity duration-300 ${
             hoverPreview ? "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" : "opacity-100"
           }`}
         >
@@ -123,7 +145,7 @@ export default function PodcastCard({ tagline, description }: { tagline: string;
         </span>
       </button>
       <div className="p-6">
-        <h2 className="font-serif text-xl text-paper">Podcast</h2>
+        <h2 className="font-serif text-xl text-paper">{name}</h2>
         <p className="mt-2 text-sm leading-relaxed text-muted">{tagline}</p>
         <p className="mt-2 text-sm leading-relaxed text-muted">{description}</p>
         <Link
@@ -133,12 +155,12 @@ export default function PodcastCard({ tagline, description }: { tagline: string;
           Discuss this project →
         </Link>
       </div>
-      {open && <PlayerOverlay onClose={close} />}
+      {open && <PlayerOverlay src={full} poster={poster} label={`${name} video`} onClose={close} />}
     </div>
   );
 }
 
-function PlayerOverlay({ onClose }: { onClose: () => void }) {
+function PlayerOverlay({ src, poster, label, onClose }: { src: string; poster: string; label: string; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -177,7 +199,7 @@ function PlayerOverlay({ onClose }: { onClose: () => void }) {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Podcast reel"
+      aria-label={label}
       className="fixed inset-0 z-[100] flex items-center justify-center bg-ink/95 p-4 backdrop-blur-sm md:p-10"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -196,8 +218,8 @@ function PlayerOverlay({ onClose }: { onClose: () => void }) {
       </button>
       <video
         ref={videoRef}
-        src={FULL}
-        poster={POSTER}
+        src={src}
+        poster={poster}
         controls
         playsInline
         preload="none"
