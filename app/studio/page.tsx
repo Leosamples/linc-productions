@@ -1,13 +1,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import Reveal from "@/components/Reveal";
+import PodcastCard from "@/components/PodcastCard";
 
 const WORK = [
   { name: "Photography", tagline: "Editorial and product photography with art direction.", img: "/images/mood-newspaper.png" },
   { name: "Film", tagline: "Brand film and commercial production, concept to final cut.", img: "/images/mood-clapperboard.png" },
-  { name: "Podcast", tagline: "Full-service podcast production and post.", img: "/images/mood-directorchair.png" },
+  { name: "Podcast", tagline: "Conversation, framed like a show.", img: "/video/studio/podcast-poster.jpg" },
   { name: "Commercial Production", tagline: "On-location and studio production for campaigns.", img: "/images/mood-denim.png" },
 ];
+
+const PODCAST_DESCRIPTION =
+  "We produce podcasts end to end: a styled set, multi-camera coverage, professional audio and a polished edit with cinematic touches, so every episode looks as good as it sounds.";
 
 export default function StudioPage() {
   return (
@@ -24,7 +28,11 @@ export default function StudioPage() {
       </Reveal>
 
       <div className="mt-14 grid gap-6 sm:grid-cols-2">
-        {WORK.map((w) => (
+        {WORK.map((w) => w.name === "Podcast" ? (
+          <Reveal key={w.name}>
+            <PodcastCard tagline={w.tagline} description={PODCAST_DESCRIPTION} />
+          </Reveal>
+        ) : (
           <Reveal key={w.name}>
             <div className="group overflow-hidden rounded-sm border border-line">
               <div className="relative aspect-[4/3] overflow-hidden">
