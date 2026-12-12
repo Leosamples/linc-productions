@@ -35,7 +35,7 @@ export default function MotionToggle() {
     <button
       type="button"
       onClick={() => setMotionPaused(!paused)}
-      className="focus-ring fixed bottom-4 left-4 z-40 flex min-h-9 items-center gap-2 rounded-full border border-white/15 bg-black/70 px-3.5 py-2 text-xs font-medium text-paper shadow-[0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-xl transition-colors hover:border-signal/50 hover:text-signal"
+      className="focus-ring fixed bottom-4 left-4 z-40 flex min-h-9 items-center gap-2 rounded-md border border-white/15 bg-black/70 px-3.5 py-2 text-xs font-medium text-paper shadow-[0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-xl transition-colors hover:border-accent/50 hover:text-accent"
     >
       {paused ? (
         <svg aria-hidden="true" viewBox="0 0 12 12" className="size-3 fill-current"><path d="M3 1.5v9L10.5 6z" /></svg>

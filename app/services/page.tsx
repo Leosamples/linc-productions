@@ -4,40 +4,39 @@ import MarsStage from "@/components/MarsStage";
 import { STOPS } from "@/components/servicesData";
 
 export const metadata: Metadata = {
-  title: { absolute: "Services — Linc Productions" },
+  title: { absolute: "Services | Linc Productions" },
   description:
-    "Six systems for serious brands: brand presence, content, funnels and lead systems, cinematic campaigns, AI-assisted creative and executive systems.",
+    "Six services from one studio: brand and website, content, lead generation, film and commercials, AI-assisted production and client reporting.",
 };
 
 export default function ServicesPage() {
   return (
     <>
       <MarsStage stops={STOPS} />
-      <section id="all-systems" className="container-edit py-20 md:py-28">
-        <span className="kicker">All systems</span>
-        <h2 className="mt-4 max-w-xl font-serif text-3xl text-paper md:text-4xl">
-          Everything we build, in one place.
-        </h2>
-        <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <section id="all-services" className="container-edit py-24 md:py-32">
+        <h2 className="max-w-3xl font-heading text-4xl text-paper md:text-5xl">Here is what each service includes.</h2>
+        <ol className="mt-14 border-t border-line">
           {STOPS.map((s, n) => (
-            <article key={s.id} className="rounded-sm border border-line p-7">
-              <div className="text-xs text-muted">{String(n + 1).padStart(2, "0")}</div>
-              <h3 className="mt-3 font-serif text-lg text-paper">{s.title}</h3>
-              <p className="mt-3 text-sm leading-relaxed text-muted">{s.desc}</p>
-              <ul className="mt-4 space-y-1.5 text-sm text-paper/80">
+            <li key={s.id} className="grid gap-3 border-b border-line py-8 md:grid-cols-[4rem_minmax(0,1fr)_minmax(0,1fr)] md:gap-8">
+              <span className="section-no">{String(n + 1).padStart(2, "0")}</span>
+              <div>
+                <h3 className="font-heading text-2xl text-paper md:text-3xl">{s.title}</h3>
+                <p className="mt-3 max-w-md text-paper/80">{s.desc}</p>
+              </div>
+              <ul className="space-y-1.5 text-paper/80 md:pt-1">
                 {s.includes.map((x) => (
                   <li key={x}>{x}</li>
                 ))}
               </ul>
-            </article>
+            </li>
           ))}
-        </div>
+        </ol>
         <div className="mt-12">
           <Link
             href="/strategy"
-            className="focus-ring inline-block rounded-full bg-paper px-7 py-3 text-sm font-semibold text-ink"
+            className="focus-ring inline-block rounded-md bg-paper px-7 py-3 text-sm font-semibold text-ink"
           >
-            Book a Strategy Session
+            Book a strategy session
           </Link>
         </div>
       </section>

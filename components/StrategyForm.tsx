@@ -73,9 +73,9 @@ export default function StrategyForm() {
 
   if (submitted) {
     return (
-      <div className="rounded-sm border border-line p-8 text-center md:p-12">
-        <span className="kicker mx-auto justify-center">Lead created</span>
-        <h2 ref={doneRef} tabIndex={-1} className="mt-4 font-serif text-3xl text-paper outline-none">You&rsquo;re in the system.</h2>
+      <div className="rounded-xl border border-line p-8 text-center md:p-12">
+        <span className="label">Lead created</span>
+        <h2 ref={doneRef} tabIndex={-1} className="mt-4 font-heading text-3xl text-paper outline-none">You&rsquo;re in the system.</h2>
         <p className="mt-4 text-sm text-muted">
           Lead <span className="text-paper">{leadId}</span> has been created
           inside Linc OS. A strategist will reach out within one business
@@ -83,7 +83,7 @@ export default function StrategyForm() {
         </p>
         <a
           href="/"
-          className="mt-8 inline-block focus-ring rounded-full bg-paper px-6 py-3 text-sm font-medium text-ink"
+          className="mt-8 inline-block focus-ring rounded-md bg-paper px-6 py-3 text-sm font-medium text-ink"
         >
           Back to Home
         </a>
@@ -92,7 +92,7 @@ export default function StrategyForm() {
   }
 
   return (
-    <div className="rounded-sm border border-line p-6 md:p-10">
+    <div className="rounded-xl border border-line p-6 md:p-10">
       <ol aria-label="Progress" className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted">
         {STEPS.map((s, i) => (
           <li key={s} aria-current={i === step ? "step" : undefined} className={i === step ? "text-paper underline underline-offset-4" : ""}>
@@ -115,7 +115,7 @@ export default function StrategyForm() {
               value={data.goals}
               onChange={(e) => update({ goals: e.target.value })}
               rows={5}
-              className="w-full resize-none rounded-sm border border-line bg-transparent p-4 text-sm text-paper outline-none focus-ring placeholder:text-muted"
+              className="w-full resize-none rounded-xl border border-line bg-transparent p-4 text-sm text-paper outline-none focus-ring placeholder:text-muted"
               placeholder="e.g. Launch our new brand and hit $1M in pipeline"
             />)}
           </Field>
@@ -133,7 +133,7 @@ export default function StrategyForm() {
               value={data.challenges}
               onChange={(e) => update({ challenges: e.target.value })}
               rows={5}
-              className="w-full resize-none rounded-sm border border-line bg-transparent p-4 text-sm text-paper outline-none focus-ring placeholder:text-muted"
+              className="w-full resize-none rounded-xl border border-line bg-transparent p-4 text-sm text-paper outline-none focus-ring placeholder:text-muted"
               placeholder="e.g. Our website doesn't reflect where we are now"
             />)}
           </Field>
@@ -155,9 +155,9 @@ export default function StrategyForm() {
                   type="button"
                   aria-pressed={data.revenue === opt}
                   onClick={() => update({ revenue: opt })}
-                  className={`focus-ring rounded-sm border px-4 py-2 text-sm transition-colors ${
+                  className={`focus-ring rounded-xl border px-4 py-2 text-sm transition-colors ${
                     data.revenue === opt
-                      ? "border-signal text-signal"
+                      ? "border-accent text-accent"
                       : "border-line text-muted hover:text-paper"
                   }`}
                 >
@@ -185,9 +185,9 @@ export default function StrategyForm() {
                   type="button"
                   aria-pressed={data.teamSize === opt}
                   onClick={() => update({ teamSize: opt })}
-                  className={`focus-ring rounded-sm border px-4 py-2 text-sm transition-colors ${
+                  className={`focus-ring rounded-xl border px-4 py-2 text-sm transition-colors ${
                     data.teamSize === opt
-                      ? "border-signal text-signal"
+                      ? "border-accent text-accent"
                       : "border-line text-muted hover:text-paper"
                   }`}
                 >
@@ -234,7 +234,7 @@ export default function StrategyForm() {
             type="button"
             onClick={next}
             aria-disabled={!canAdvance()}
-            className={`focus-ring rounded-full bg-paper px-6 py-2.5 text-sm font-medium text-ink transition-opacity ${canAdvance() ? "" : "opacity-60"}`}
+            className={`focus-ring rounded-md bg-paper px-6 py-2.5 text-sm font-medium text-ink transition-opacity ${canAdvance() ? "" : "opacity-60"}`}
           >
             Continue
           </button>
@@ -242,7 +242,7 @@ export default function StrategyForm() {
           <button
             type="button"
             onClick={submit}
-            className="focus-ring rounded-full bg-paper px-6 py-2.5 text-sm font-medium text-ink"
+            className="focus-ring rounded-md bg-paper px-6 py-2.5 text-sm font-medium text-ink"
           >
             Submit to Linc OS
           </button>
@@ -286,7 +286,7 @@ function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-1 border-b border-line pb-3">
       <dt className="text-xs text-muted">{label}</dt>
-      <dd className="text-paper">{value || "—"}</dd>
+      <dd className="text-paper">{value || "Not answered"}</dd>
     </div>
   );
 }

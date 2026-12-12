@@ -183,17 +183,17 @@ export default function ScreeningRoom({ work: all }: { work: StudioWork[] }) {
               tabIndex={on ? 0 : -1}
               onClick={() => !on && applyType(f.id, { push: true })}
               onKeyDown={(e) => onFilterKey(e, i)}
-              className={`focus-ring relative flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-sm text-[11px] uppercase tracking-[0.2em] transition-colors duration-300 ${
+              className={`focus-ring relative flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-sm text-[11px] uppercase tracking-[0.12em] transition-colors duration-300 ${
                 on ? "text-paper" : "text-muted hover:text-paper/85"
               }`}
             >
               {f.label}
-              <span className={`tabular-nums ${on ? "text-signal" : "text-muted"}`}>{f.count}</span>
+              <span className={`tabular-nums ${on ? "text-accent" : "text-muted"}`}>{f.count}</span>
               {on && (
                 <motion.span
                   layoutId="studio-filter-underline"
                   aria-hidden="true"
-                  className="absolute inset-x-0 bottom-1.5 h-px bg-signal"
+                  className="absolute inset-x-0 bottom-1.5 h-px bg-accent"
                   transition={{ duration: 0.45, ease: EASE }}
                 />
               )}
@@ -246,21 +246,21 @@ export default function ScreeningRoom({ work: all }: { work: StudioWork[] }) {
                 >
                   <span
                     aria-hidden="true"
-                    className={`absolute -left-5 top-[2.35rem] h-px w-3 bg-signal transition-opacity duration-500 ${on ? "opacity-100" : "opacity-0"}`}
+                    className={`absolute -left-5 top-[2.35rem] h-px w-3 bg-accent transition-opacity duration-500 ${on ? "opacity-100" : "opacity-0"}`}
                   />
                   <span className="flex items-baseline gap-5">
-                    <span className={`text-xs tabular-nums tracking-[0.18em] transition-colors duration-500 ${on ? "text-signal" : "text-muted"}`}>
+                    <span className={`text-xs tabular-nums tracking-[0.12em] transition-colors duration-500 ${on ? "text-accent" : "text-muted"}`}>
                       {pad(i)}
                     </span>
                     <span>
                       <span
-                        className={`block font-serif text-[2rem] leading-[1.05] transition-colors duration-500 xl:text-[2.4rem] ${
+                        className={`block font-heading text-[2rem] leading-[1.05] transition-colors duration-500 xl:text-[2.4rem] ${
                           on ? "text-paper" : "text-paper/50 group-hover:text-paper/80"
                         }`}
                       >
                         {w.name}
                       </span>
-                      <span className="mt-2 block text-[11px] uppercase tracking-[0.2em] text-muted">{metaLine(w)}</span>
+                      <span className="mt-2 block text-[11px] uppercase tracking-[0.12em] text-muted">{metaLine(w)}</span>
                     </span>
                   </span>
                 </button>
@@ -305,7 +305,7 @@ export default function ScreeningRoom({ work: all }: { work: StudioWork[] }) {
                 <Grain />
                 <span
                   aria-hidden="true"
-                  className={`absolute left-4 flex items-center gap-2 rounded-full border border-paper/25 bg-ink/70 px-3 py-1.5 text-xs text-paper backdrop-blur-sm ${w.video.keepBottomClear ? "top-4" : "bottom-4"}`}
+                  className={`absolute left-4 flex items-center gap-2 rounded-md border border-paper/25 bg-ink/70 px-3 py-1.5 text-xs text-paper backdrop-blur-sm ${w.video.keepBottomClear ? "top-4" : "bottom-4"}`}
                 >
                   <PlayGlyph /> Play
                 </span>
@@ -317,13 +317,13 @@ export default function ScreeningRoom({ work: all }: { work: StudioWork[] }) {
               </div>
             )}
             <div className="mt-5 flex items-baseline gap-4">
-              <span className="text-xs tabular-nums tracking-[0.18em] text-muted">{pad(i)}</span>
+              <span className="text-xs tabular-nums tracking-[0.12em] text-muted">{pad(i)}</span>
               <div>
-                <h2 className="font-serif text-2xl leading-tight text-paper">{w.name}</h2>
-                <p className="mt-1.5 text-[11px] uppercase tracking-[0.2em] text-muted">{metaLine(w)}</p>
+                <h2 className="font-heading text-2xl leading-tight text-paper">{w.name}</h2>
+                <p className="mt-1.5 text-[11px] uppercase tracking-[0.12em] text-muted">{metaLine(w)}</p>
                 {w.client && <p className="mt-1 text-xs text-muted">Client: {w.client}</p>}
                 <p className="mt-3 text-sm leading-relaxed text-paper/85">{w.tagline}</p>
-                <Link href="/strategy" className="tap mt-1 inline-block focus-ring rounded-sm text-sm text-muted transition-colors hover:text-signal">
+                <Link href="/strategy" className="tap mt-1 inline-block focus-ring rounded-sm text-sm text-muted transition-colors hover:text-accent">
                   Discuss this project →
                 </Link>
               </div>
@@ -458,7 +458,7 @@ function Stage({
         {playCursor && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute z-[99] flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-1 rounded-full border border-paper/40 bg-ink/55 text-[11px] uppercase tracking-[0.16em] text-paper backdrop-blur-sm"
+            className="pointer-events-none absolute z-[99] flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-1 rounded-full border border-paper/40 bg-ink/55 text-[11px] uppercase tracking-[0.12em] text-paper backdrop-blur-sm"
             style={{ left: cursor!.x, top: cursor!.y }}
           >
             Play
@@ -469,7 +469,7 @@ function Stage({
           <button
             type="button"
             onClick={() => (reduced ? setUserPlayed((p) => !p) : setUserPaused((p) => !p))}
-            className={`focus-ring absolute left-4 z-[98] flex min-h-9 cursor-pointer items-center gap-2 rounded-full border border-paper/25 bg-ink/70 px-3.5 py-2 text-xs text-paper backdrop-blur-sm transition-colors hover:border-signal/50 hover:text-signal ${
+            className={`focus-ring absolute left-4 z-[98] flex min-h-9 cursor-pointer items-center gap-2 rounded-md border border-paper/25 bg-ink/70 px-3.5 py-2 text-xs text-paper backdrop-blur-sm transition-colors hover:border-accent/50 hover:text-accent ${
               video.keepBottomClear ? "top-4" : "bottom-4"
             }`}
           >
@@ -486,13 +486,13 @@ function StageNotes({ work }: { work: StudioWork }) {
   return (
     <div className="mt-8 grid gap-6 xl:grid-cols-[1fr_auto] xl:gap-12">
       <div>
-        <p className="font-serif text-2xl leading-snug text-paper">{work.tagline}</p>
+        <p className="font-heading text-2xl leading-snug text-paper">{work.tagline}</p>
         {work.description && <p className="mt-3 max-w-[60ch] text-sm leading-relaxed text-muted">{work.description}</p>}
-        <Link href="/strategy" className="tap mt-3 inline-block focus-ring rounded-sm text-sm text-muted transition-colors hover:text-signal">
+        <Link href="/strategy" className="tap mt-3 inline-block focus-ring rounded-sm text-sm text-muted transition-colors hover:text-accent">
           Discuss this project →
         </Link>
       </div>
-      <dl className="grid h-fit grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-[11px] uppercase tracking-[0.2em] xl:min-w-56">
+      <dl className="grid h-fit grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-[11px] uppercase tracking-[0.12em] xl:min-w-56">
         {work.category && (<><dt className="text-muted/80">Category</dt><dd className="text-paper/85">{work.category}</dd></>)}
         {work.format && (<><dt className="text-muted/80">Format</dt><dd className="text-paper/85">{work.format}</dd></>)}
         {work.runtime && (<><dt className="text-muted/80">Runtime</dt><dd className="text-paper/85">{work.runtime}</dd></>)}

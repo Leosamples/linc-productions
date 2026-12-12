@@ -24,10 +24,10 @@ export default function NavBar() {
   return (
     <header className="sticky top-4 z-50 px-4">
       <div className="container-edit">
-        <div className="flex items-center justify-between gap-4 rounded-[28px] border border-white/10 bg-black/60 px-5 py-3 shadow-[0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-xl">
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-black/60 px-5 py-3 shadow-[0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-xl">
           <Link href="/" className="flex items-center gap-3 focus-ring rounded-sm">
             <Image src="/images/logo-mark.png" alt="" width={680} height={390} priority className="h-8 w-auto md:h-10" />
-            <span className="font-display text-sm tracking-[0.08em] text-paper">
+            <span className="font-logo text-sm tracking-[0.08em] text-paper">
               Linc Productions
             </span>
           </Link>
@@ -37,7 +37,7 @@ export default function NavBar() {
               <Link
                 key={l.href}
                 href={l.href}
-                className="focus-ring rounded-full border border-white/10 px-4 py-2 text-xs font-medium tracking-wide text-paper/90 transition-colors hover:border-signal/40 hover:text-signal"
+                className="focus-ring rounded-md border border-white/10 px-4 py-2 text-xs font-medium tracking-wide text-paper/90 transition-colors hover:border-accent/40 hover:text-accent"
               >
                 {l.label}
               </Link>
@@ -47,7 +47,7 @@ export default function NavBar() {
           <div className="hidden md:block">
             <Link
               href="/strategy"
-              className="focus-ring rounded-full bg-paper px-5 py-2.5 text-xs font-semibold text-ink transition-transform hover:-translate-y-0.5"
+              className="focus-ring rounded-md bg-paper px-5 py-2.5 text-xs font-semibold text-ink transition-transform hover:-translate-y-0.5"
             >
               Strategy Session
             </Link>
@@ -70,7 +70,7 @@ export default function NavBar() {
         </div>
 
         {open && (
-          <div className="mt-2 rounded-[20px] border border-white/10 bg-black/90 p-4 backdrop-blur-xl md:hidden">
+          <div className="mt-2 rounded-xl border border-white/10 bg-black/90 p-4 backdrop-blur-xl md:hidden">
             <div className="flex flex-col gap-1">
               {LINKS.map((l) => (
                 <Link
@@ -83,7 +83,7 @@ export default function NavBar() {
               ))}
               <Link
                 href="/strategy"
-                className="mt-2 rounded-full bg-paper px-4 py-3 text-center text-sm font-semibold text-ink focus-ring"
+                className="mt-2 rounded-md bg-paper px-4 py-3 text-center text-sm font-semibold text-ink focus-ring"
               >
                 Strategy Session
               </Link>

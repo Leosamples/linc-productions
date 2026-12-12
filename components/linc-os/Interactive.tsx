@@ -2,20 +2,20 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import PortalPreview, { type ViewId } from "./PortalPreview";
-import { Icon, type IconName } from "./icons";
+import { type IconName } from "./icons";
 
 const SHOW_EVENT = "lincos:show";
 
 // ── 04 · Feature grid ───────────────────────────────────────────────
 const FEATURES: { n: string; title: string; icon: IconName; body: string; view?: ViewId }[] = [
-  { n: "01", title: "Executive Overview", icon: "overview", view: "overview", body: "Your workspace begins with a clear view of your engagement—current priorities, recent updates, active projects, and what requires your attention." },
-  { n: "02", title: "Strategic Roadmap", icon: "roadmap", view: "roadmap", body: "Understand the direction behind the work. Explore your engagement phases, objectives, milestones, and the strategic initiatives guiding your brand's development." },
-  { n: "03", title: "Brand & Strategy", icon: "brand", body: "A dedicated home for your brand's identity, positioning, messaging, and strategic foundations as they're developed and refined." },
-  { n: "04", title: "Content & Creative Studio", icon: "studio", view: "content", body: "Stay connected to creative production. Review shared concepts, content plans, media, and assets throughout the creative process." },
-  { n: "05", title: "Meetings & Notes", icon: "meetings", view: "meetings", body: "Important conversations deserve a permanent home. Revisit shared meeting recaps, documented decisions, action items, and next steps." },
-  { n: "06", title: "Reviews & Approvals", icon: "review", view: "review", body: "Review selected work, communicate feedback, request adjustments, and participate in key decisions without losing track of the conversation." },
-  { n: "07", title: "Brand Vault", icon: "vault", view: "vault", body: "A centralized library for approved brand resources, creative assets, and important files associated with your engagement." },
-  { n: "08", title: "Your Personal Workspace", icon: "workspace", view: "settings", body: "A portal organized around your engagement, with relevant pages, clear navigation, and available account and workspace preferences." },
+  { n: "01", title: "Overview", icon: "overview", view: "overview", body: "Current priorities, recent updates and anything waiting on you, on one screen." },
+  { n: "02", title: "Roadmap", icon: "roadmap", view: "roadmap", body: "Your project phases and the objective behind each one." },
+  { n: "03", title: "Brand and strategy", icon: "brand", body: "Positioning, messaging and identity work as it is written and approved." },
+  { n: "04", title: "Content and media", icon: "studio", view: "content", body: "Concepts, content plans and media files shared during production." },
+  { n: "05", title: "Meeting notes", icon: "meetings", view: "meetings", body: "A recap of each meeting with the decisions made and who does what next." },
+  { n: "06", title: "Reviews", icon: "review", view: "review", body: "Work that needs your feedback, with the comment thread kept beside it." },
+  { n: "07", title: "Brand vault", icon: "vault", view: "vault", body: "Approved logos, files and brand assets in one library." },
+  { n: "08", title: "Your settings", icon: "workspace", view: "settings", body: "Your account details and which pages your workspace shows." },
 ];
 
 export function FeatureGrid() {
@@ -27,15 +27,12 @@ export function FeatureGrid() {
     <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {FEATURES.map((f) => (
         <li key={f.n} className="lo-card group">
-          <div className="flex items-center justify-between">
-            <span className="lo-icon"><Icon name={f.icon} /></span>
-            <span className="font-serif text-sm text-signal/80">{f.n}</span>
-          </div>
-          <h3 className="mt-6 font-serif text-lg text-paper">{f.title}</h3>
-          <p className="mt-3 text-sm leading-relaxed text-muted">{f.body}</p>
+          <span className="section-no">{f.n}</span>
+          <h3 className="mt-4 font-heading text-xl text-paper">{f.title}</h3>
+          <p className="mt-3 text-paper/80">{f.body}</p>
           {f.view && (
             <button type="button" onClick={() => show(f.view!)} className="focus-ring lo-link mt-5">
-              Preview <Icon name="arrow" />
+              Show in preview<span className="vh">: {f.title}</span>
             </button>
           )}
         </li>
@@ -66,10 +63,10 @@ export function HeroPreview() {
 
 // ── 05 · Client journey ─────────────────────────────────────────────
 const STAGES = [
-  { n: "01", title: "Discover", lead: "We begin by understanding your vision, business, audience, challenges, and ambitions.", body: "Through discovery and strategic conversations, we establish the foundations for meaningful work." },
-  { n: "02", title: "Define", lead: "Your direction begins to take shape.", body: "We clarify positioning, messaging, creative priorities, and the objectives that will guide your engagement." },
-  { n: "03", title: "Build", lead: "Strategy becomes execution.", body: "Your website, content, brand assets, campaigns, and other agreed deliverables move through a connected creative workflow." },
-  { n: "04", title: "Evolve", lead: "As work progresses, your workspace becomes a growing record of your brand's development, decisions, assets, and accomplishments.", body: "" },
+  { n: "01", title: "Discover", lead: "We learn about your business, audience and goals in a strategy session.", body: "" },
+  { n: "02", title: "Define", lead: "We agree on your positioning, your main messages and what to make first.", body: "" },
+  { n: "03", title: "Build", lead: "The website, films and brand assets get made and shared with you in rounds.", body: "" },
+  { n: "04", title: "Evolve", lead: "The workspace keeps a record of decisions, files and finished work for the next phase.", body: "" },
 ];
 
 export function Journey() {
@@ -108,17 +105,16 @@ export function Journey() {
       </div>
       <div role="tabpanel" id="stage-panel" aria-labelledby={`stage-tab-${i}`} className="lo-stage">
         <div key={i} className="lo-stage-in">
-          <span className="font-serif text-5xl text-signal/70 md:text-6xl">{s.n}</span>
+          <span className="font-heading text-5xl text-accent md:text-6xl">{s.n}</span>
           <div>
-            <h3 className="font-serif text-2xl text-paper md:text-3xl">{s.title}</h3>
+            <h3 className="font-heading text-2xl text-paper md:text-3xl">{s.title}</h3>
             <p className="mt-3 max-w-copy text-base leading-relaxed text-paper/85">{s.lead}</p>
             {s.body && <p className="mt-3 max-w-copy text-sm leading-relaxed text-muted md:text-base">{s.body}</p>}
           </div>
         </div>
       </div>
-      <p className="mt-6 max-w-copy text-sm leading-relaxed text-muted">
-        The workspace supports the relationship. It never replaces the conversations, reviews and personal
-        collaboration that move the work forward.
+      <p className="mt-6 max-w-copy text-paper/80">
+        The workspace supports the work. Calls and reviews with our team still drive it.
       </p>
     </div>
   );

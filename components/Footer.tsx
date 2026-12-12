@@ -5,16 +5,16 @@ export default function Footer() {
     <footer className="relative border-t border-line bg-ink">
       <div className="container-edit grid gap-10 py-16 md:grid-cols-[1.3fr_1fr_1fr] md:py-20">
         <div>
-          <div className="font-display text-sm tracking-[0.08em] text-paper">
+          <div className="font-logo text-sm tracking-[0.08em] text-paper">
             Linc Productions
           </div>
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted">
-            Creative operating systems for executive businesses.
+            A studio for brand identity, websites, films and podcasts.
           </p>
         </div>
 
         <div>
-          <div className="text-sm text-paper">Explore</div>
+          <div className="text-sm text-paper">Pages</div>
           <ul className="mt-3 space-y-1 text-sm text-muted">
             <li><Link className="tap hover:text-paper focus-ring rounded-sm" href="/studio">Studio</Link></li>
             <li><Link className="tap hover:text-paper focus-ring rounded-sm" href="/services">Services</Link></li>
@@ -23,7 +23,7 @@ export default function Footer() {
         </div>
 
         <div>
-          <div className="text-sm text-paper">Systems</div>
+          <div className="text-sm text-paper">Clients</div>
           <ul className="mt-3 space-y-1 text-sm text-muted">
             <li><Link className="tap hover:text-paper focus-ring rounded-sm" href="/linc-os">Linc OS</Link></li>
             <li><Link className="tap hover:text-paper focus-ring rounded-sm" href="/portal">Client Portal</Link></li>

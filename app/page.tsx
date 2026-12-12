@@ -4,29 +4,28 @@ import Reveal from "@/components/Reveal";
 import SunScrollBackdrop from "@/components/SunScrollBackdrop";
 import ShootingStars from "@/components/ShootingStars";
 import StarField from "@/components/StarField";
-import WhatWeBuild from "@/components/WhatWeBuild";
 
-const WHAT_WE_BUILD = [
-  { title: "Brand Presence Systems", desc: "Brand strategy, identity systems and voice — built to make executive businesses instantly recognizable and instantly trusted." },
-  { title: "Content Systems", desc: "Websites, content and campaigns engineered as one connected system — not one-off deliverables." },
-  { title: "Funnels & Lead Systems", desc: "Growth systems that turn traffic into pipeline — SEO, paid, funnels and lifecycle built to compound." },
-  { title: "Cinematic Campaigns", desc: "Brand films, documentary features and commercial spots — from concept and script to color grade, built to hold attention and close deals." },
-  { title: "AI-Assisted Creative Systems", desc: "Custom AI systems — copilots, automation and memory layers — embedded into how your business actually runs." },
+// What we make: an editorial numbered list (title + one specific sentence).
+const MAKE = [
+  { title: "Brand identity", desc: "A logo, type, color and a voice guide your team can use without calling us." },
+  { title: "Websites", desc: "Sites designed and built in-house, written in your voice and fast on a phone." },
+  { title: "Film and commercials", desc: "Brand films, commercial spots and documentary pieces, from script to final color." },
+  { title: "Podcasts", desc: "A styled set, multi-camera recording and an edit that looks as good as it sounds." },
+  { title: "Lead generation", desc: "Landing pages, booking forms and tracking that show where each inquiry came from." },
 ];
 
-const SIX_SYSTEMS = [
-  { name: "Creative Systems", tagline: "The operating system for your creative output." },
-  { name: "Brand Systems", tagline: "Identity built to hold authority." },
-  { name: "Growth Systems", tagline: "Demand, engineered." },
-  { name: "AI Systems", tagline: "Intelligence, built into the business." },
-  { name: "Production Systems", tagline: "Execution, without the chaos." },
-  { name: "Linc OS", tagline: "The system underneath every engagement." },
+// How a project runs: shown beside a sticky heading.
+const STEPS = [
+  { title: "Strategy session", desc: "You answer four questions about goals, problems, revenue and team, then we talk it through." },
+  { title: "Plan", desc: "We split the work into phases with clear objectives and set them up in your Linc OS workspace." },
+  { title: "Make", desc: "Design, filming and building happen in rounds. You review each round with us before the next starts." },
+  { title: "Launch", desc: "You get the finished files and everything we built. We stay on for the next phase if you want us to." },
 ];
 
 export default function HomePage() {
   return (
     <>
-      {/* Hero */}
+      {/* 1. Full-bleed backdrop with text over it */}
       <SunScrollBackdrop />
       <StarField />
       <ShootingStars fullscreen />
@@ -47,26 +46,16 @@ export default function HomePage() {
             </div>
           </Reveal>
 
-          <Reveal>
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/50 px-4 py-1.5 text-xs text-paper/80 backdrop-blur">
-              <span className="h-1.5 w-1.5 rounded-full bg-signal" />
-              Creative Operating Infrastructure
-            </span>
-          </Reveal>
-
           <Reveal delay={0.05}>
-            <h1 className="mx-auto mt-8 max-w-4xl text-[2.5rem] font-bold leading-[1.05] text-paper sm:text-6xl md:text-7xl">
-              Systems for{" "}
-              <span className="font-serif font-normal italic text-paper">serious brands</span>
-              <br />
-              built to move fast.
+            <h1 className="mx-auto max-w-4xl font-heading text-[2.6rem] text-paper sm:text-6xl md:text-7xl">
+              A studio that makes your brand look as serious as your business.
             </h1>
           </Reveal>
 
           <Reveal delay={0.1}>
             <p className="mx-auto mt-7 max-w-xl text-base leading-relaxed text-paper/85 md:text-lg">
-              We combine cinematic storytelling, branding, content systems, and modern
-              infrastructure to help businesses grow with clarity and authority.
+              We design brand identities and websites, shoot films and commercials, and produce podcasts. Every client
+              project runs through Linc OS, our private workspace for plans and progress.
             </p>
           </Reveal>
 
@@ -74,90 +63,82 @@ export default function HomePage() {
             <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
               <Link
                 href="/strategy"
-                className="focus-ring rounded-full bg-paper px-7 py-3 text-sm font-semibold text-ink transition-transform hover:-translate-y-0.5"
+                className="focus-ring rounded-md bg-paper px-7 py-3 text-sm font-semibold text-ink transition-transform hover:-translate-y-0.5"
               >
-                Book Strategy Session
+                Book a strategy session
               </Link>
               <Link
                 href="/portfolio"
-                className="focus-ring rounded-full border border-white/15 px-7 py-3 text-sm text-paper transition-colors hover:border-signal hover:text-signal"
+                className="focus-ring rounded-md border border-chrome/40 px-7 py-3 text-sm text-paper transition-colors hover:border-accent hover:text-accent"
               >
-                View Our Work
+                See our work
               </Link>
             </div>
           </Reveal>
-
         </div>
       </section>
 
       <div className="rule" />
 
-      {/* What we build */}
-      <WhatWeBuild items={WHAT_WE_BUILD} />
-
-      <div className="rule" />
-
-      {/* Studio — six systems */}
-      <section className="container-edit py-20 md:py-28">
+      {/* 2. Editorial numbered list with hairline dividers */}
+      <section className="container-edit py-24 md:py-32">
         <Reveal>
-          <span className="kicker">The Studio</span>
-          <h2 className="mt-4 max-w-2xl font-serif text-3xl text-paper md:text-4xl">
-            A creative intelligence agency built for the modern era.
+          <h2 className="max-w-3xl font-heading text-4xl text-paper md:text-5xl">
+            One team makes the five kinds of work most brands need.
           </h2>
-          <p className="mt-5 max-w-copy text-sm leading-relaxed text-muted md:text-base">
-            We use modern creative systems and AI-assisted workflows to help brands move
-            faster without sacrificing originality, quality, or emotional impact.
-          </p>
         </Reveal>
-
-        <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {SIX_SYSTEMS.map((w) => (
-            <div key={w.name} className="rounded-sm border border-line bg-black/75 p-7 backdrop-blur-sm">
-              <h3 className="font-serif text-lg text-paper">{w.name}</h3>
-              <p className="mt-2 text-sm text-muted">{w.tagline}</p>
-            </div>
+        <ol className="mt-14 border-t border-line">
+          {MAKE.map((m, i) => (
+            <li key={m.title} className="grid gap-2 border-b border-line bg-ink/70 py-7 backdrop-blur-sm md:grid-cols-[4rem_minmax(0,18rem)_1fr] md:items-baseline md:gap-8">
+              <span className="section-no">{String(i + 1).padStart(2, "0")}</span>
+              <h3 className="font-heading text-2xl text-paper md:text-[1.7rem]">{m.title}</h3>
+              <p className="max-w-xl text-paper/80">{m.desc}</p>
+            </li>
           ))}
+        </ol>
+        <Link href="/services" className="tap mt-8 inline-block focus-ring rounded-sm text-sm text-accent hover:text-paper">
+          See all services
+        </Link>
+      </section>
+
+      {/* 3. Two-column asymmetric split with a sticky heading */}
+      <section className="container-edit py-24 md:py-32">
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-20">
+          <div>
+            <div className="lg:sticky lg:top-32">
+              <h2 className="font-heading text-4xl text-paper md:text-5xl">Every project follows the same four steps.</h2>
+              <p className="mt-5 max-w-sm text-paper/80">You always know what is happening this week and what you need to decide.</p>
+            </div>
+          </div>
+          <ol className="space-y-3">
+            {STEPS.map((s, i) => (
+              <li key={s.title} className="rounded-xl border border-line bg-ink/80 p-7 backdrop-blur-sm md:p-9">
+                <span className="section-no">{String(i + 1).padStart(2, "0")}</span>
+                <h3 className="mt-3 font-heading text-2xl text-paper">{s.title}</h3>
+                <p className="mt-3 max-w-lg text-paper/80">{s.desc}</p>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
 
-      <div className="rule" />
-
-      {/* Client experience */}
-      <section className="container-edit py-20 md:py-28">
-        <div>
-          <Reveal>
-            <span className="kicker">Your Client Experience</span>
-            <h2 className="mt-4 font-serif text-3xl text-paper md:text-4xl">
-              One portal. Every engagement.
-            </h2>
-            <p className="mt-5 max-w-copy text-sm leading-relaxed text-paper/85 [text-shadow:0_1px_14px_rgba(0,0,0,0.85)] md:text-base">
-              Projects, files, messages, approvals and invoices — every engagement lives
-              inside one client portal, not a scattered inbox.
-            </p>
-            <Link
-              href="/portal"
-              className="mt-7 inline-block focus-ring rounded-full border border-white/15 px-6 py-3 text-sm text-paper transition-colors hover:border-signal hover:text-signal"
-            >
-              Enter Client Portal
-            </Link>
-          </Reveal>
-        </div>
-      </section>
-
-      <div className="rule" />
-
-      {/* Closing CTA */}
-      <section className="container-edit py-24 text-center md:py-32">
+      {/* 4. One large statement */}
+      <section className="container-edit py-28 md:py-40">
         <Reveal>
-          <h2 className="mx-auto max-w-2xl font-serif text-3xl text-paper md:text-5xl">
-            Ready to build your creative operating system?
-          </h2>
-          <Link
-            href="/strategy"
-            className="mt-8 inline-block focus-ring rounded-full bg-paper px-7 py-3 text-sm font-semibold text-ink transition-transform hover:-translate-y-0.5"
-          >
-            Book a Strategy Call
-          </Link>
+          <p className="max-w-5xl font-heading text-4xl leading-[1.05] text-paper [text-shadow:0_2px_24px_rgba(0,0,0,0.7)] md:text-6xl">
+            Clients follow their project in Linc OS, a private workspace with their roadmap and open tasks.
+          </p>
+          <div className="mt-12 flex flex-wrap items-center gap-x-8 gap-y-4">
+            <Link
+              href="/strategy"
+              className="focus-ring rounded-md bg-paper px-7 py-3 text-sm font-semibold text-ink transition-transform hover:-translate-y-0.5"
+            >
+              Book a strategy session
+            </Link>
+            <Link href="/linc-os" className="tap focus-ring rounded-sm text-sm text-paper underline decoration-chrome/50 underline-offset-4 hover:text-accent">
+              How Linc OS works
+            </Link>
+          </div>
         </Reveal>
       </section>
     </>

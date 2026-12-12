@@ -3,13 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Portfolio — Linc Productions</title>
+<title>Portfolio | Linc Productions</title>
 <script>try{if(localStorage.getItem("lp-motion")==="paused")document.documentElement.dataset.motion="paused"}catch(e){}</script>
 <meta name="description" content="">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500&display=swap">
+<link rel="preload" href="/fonts/CabinetGrotesk-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Switzer-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+  @font-face { font-family: "Cabinet Grotesk"; src: url("/fonts/CabinetGrotesk-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+  @font-face { font-family: "Cabinet Grotesk"; src: url("/fonts/CabinetGrotesk-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+  @font-face { font-family: "Switzer"; src: url("/fonts/Switzer-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Switzer"; src: url("/fonts/Switzer-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
   :root {
     color-scheme: dark;
     --ink: #050505;
@@ -18,10 +24,10 @@
     --line-strong: rgba(245, 242, 234, 0.22);
     --paper: #F5F2EA;
     --muted: #9C9890;
-    --signal: #35B7FF;
-    --display: "Cinzel", "Trajan Pro", Georgia, serif;
-    --serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
-    --sans: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+    --signal: #F2A65A; /* accent: the sun's amber (see CLAUDE.md, Design & Copy Rules) */
+    --display: "Cinzel", "Trajan Pro", Georgia, serif; /* logotype only */
+    --heading: "Cabinet Grotesk", "Helvetica Neue", Arial, sans-serif;
+    --sans: "Switzer", "Helvetica Neue", Arial, sans-serif;
     --ease: cubic-bezier(0.16, 1, 0.3, 1);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -38,13 +44,10 @@
   :focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
   [hidden] { display: none !important; }
 
-  /* Signature dot label, same as the site's .kicker */
+  /* Small label: body family, uppercase, moderate tracking (no dot) */
   .kicker {
     display: inline-flex; align-items: center; gap: 0.5rem;
-    font-size: 0.8125rem; color: var(--muted); letter-spacing: 0.01em;
-  }
-  .kicker::before {
-    content: ""; width: 5px; height: 5px; border-radius: 999px; background: var(--signal);
+    font-size: 0.75rem; font-weight: 500; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase;
   }
   .wordmark {
     font-family: var(--display); font-weight: 500; letter-spacing: 0.06em; font-size: 0.95rem;
@@ -53,7 +56,7 @@
 
   .pill {
     display: inline-flex; align-items: center; gap: 0.5rem;
-    border: 1px solid var(--line-strong); border-radius: 999px;
+    border: 1px solid var(--line-strong); border-radius: 6px;
     padding: 0.55rem 1.1rem; font-size: 0.8125rem;
     background: rgba(5, 5, 5, 0.55); backdrop-filter: blur(10px);
     transition: border-color 0.3s, color 0.3s;
@@ -95,7 +98,7 @@
   }
   .card:hover, .card:focus-visible {
     border-color: var(--signal);
-    box-shadow: 0 0 0 1px var(--signal), 0 0 40px rgba(53, 183, 255, 0.35);
+    box-shadow: 0 0 0 1px var(--signal), 0 0 40px rgba(242, 166, 90, 0.3);
   }
 
   /* ── Overlay chrome ── */
@@ -120,8 +123,8 @@
   }
   #headline {
     margin-top: 0.9rem;
-    font-family: var(--serif); font-weight: 400; font-style: italic;
-    font-size: clamp(2.2rem, 5.2vw, 4.4rem); line-height: 1.02; letter-spacing: -0.01em;
+    font-family: var(--heading); font-weight: 700; font-style: normal;
+    font-size: clamp(2.2rem, 5.2vw, 4.4rem); line-height: 1; letter-spacing: -0.03em;
     text-wrap: balance;
   }
   #headline span {
@@ -192,7 +195,7 @@
   .tile-img img { display: block; width: 100%; height: auto; transition: transform 0.9s var(--ease); }
   .tile:hover .tile-img { border-color: var(--signal); }
   .tile:hover .tile-img img { transform: scale(1.03); }
-  .tile h3 { margin-top: 0.7rem; font-family: var(--serif); font-weight: 400; font-size: 1.2rem; }
+  .tile h3 { margin-top: 0.7rem; font-family: var(--heading); font-weight: 700; letter-spacing: -0.02em; font-size: 1.2rem; }
   .tile p { margin-top: 0.15rem; font-size: 0.75rem; color: var(--muted); }
 
   #lightbox { display: grid; grid-template-rows: auto 1fr; }
@@ -206,7 +209,7 @@
     border: 1px solid var(--line-strong); border-radius: 3px; background: var(--panel);
   }
   #lb-meta .kicker { margin-bottom: 1rem; }
-  #lb-title { font-family: var(--serif); font-weight: 400; font-size: clamp(2rem, 3.6vw, 3rem); line-height: 1.05; }
+  #lb-title { font-family: var(--heading); font-weight: 700; letter-spacing: -0.02em; font-size: clamp(2rem, 3.6vw, 3rem); line-height: 1.05; }
   #lb-note { margin-top: 1rem; font-size: 0.92rem; line-height: 1.65; color: var(--muted); }
   #lb-nav { margin-top: 2rem; display: flex; align-items: center; gap: 0.5rem; }
   #lb-count { margin-left: 0.75rem; font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: 0.08em; }
@@ -218,7 +221,7 @@
   #menu-list button, #menu-list a {
     display: flex; width: 100%; align-items: baseline; justify-content: space-between;
     padding: clamp(0.7rem, 2vh, 1.1rem) 0; text-align: left;
-    font-family: var(--serif); font-size: clamp(2rem, 5.5vw, 3.8rem); line-height: 1.05;
+    font-family: var(--heading); font-weight: 700; letter-spacing: -0.02em; font-size: clamp(2rem, 5.5vw, 3.8rem); line-height: 1.05;
     transition: color 0.3s, padding-left 0.5s var(--ease);
   }
   #menu-list button:hover, #menu-list a:hover { color: var(--signal); padding-left: 0.6rem; }

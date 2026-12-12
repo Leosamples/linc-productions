@@ -106,7 +106,7 @@ export default function StudioVideoCard({
   }, []);
 
   return (
-    <div className="group overflow-hidden rounded-sm border border-line" onMouseEnter={onEnter} onMouseLeave={stopPreview}>
+    <div className="group overflow-hidden rounded-xl border border-line" onMouseEnter={onEnter} onMouseLeave={stopPreview}>
       <button
         ref={triggerRef}
         type="button"
@@ -144,7 +144,7 @@ export default function StudioVideoCard({
         )}
         <span
           aria-hidden="true"
-          className={`absolute ${keepBottomClear ? "top-4" : "bottom-4"} left-4 flex items-center gap-2 rounded-full border border-paper/25 bg-ink/60 px-3 py-1.5 text-xs text-paper backdrop-blur-sm transition-opacity duration-300 ${
+          className={`absolute ${keepBottomClear ? "top-4" : "bottom-4"} left-4 flex items-center gap-2 rounded-md border border-paper/25 bg-ink/60 px-3 py-1.5 text-xs text-paper backdrop-blur-sm transition-opacity duration-300 ${
             hoverPreview ? "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" : "opacity-100"
           }`}
         >
@@ -155,14 +155,14 @@ export default function StudioVideoCard({
         </span>
       </button>
       <div className="p-6">
-        {category && <p className="mb-2 text-xs uppercase tracking-[0.14em] text-muted">{category}</p>}
-        <h2 className="font-serif text-xl text-paper">{name}</h2>
+        {category && <p className="mb-2 text-xs uppercase tracking-[0.12em] text-muted">{category}</p>}
+        <h2 className="font-heading text-xl text-paper">{name}</h2>
         {client && <p className="mt-1 text-xs text-muted">Client: {client}</p>}
         <p className="mt-2 text-sm leading-relaxed text-muted">{tagline}</p>
         <p className="mt-2 text-sm leading-relaxed text-muted">{description}</p>
         <Link
           href="/strategy"
-          className="tap mt-3 inline-block focus-ring rounded-sm text-sm text-muted transition-colors hover:text-signal"
+          className="tap mt-3 inline-block focus-ring rounded-sm text-sm text-muted transition-colors hover:text-accent"
         >
           Discuss this project →
         </Link>
@@ -223,7 +223,7 @@ export function PlayerOverlay({ video, label, onClose }: { video: StudioVideo; l
         type="button"
         onClick={onClose}
         aria-label="Close video"
-        className="absolute right-4 top-4 flex size-11 items-center justify-center rounded-full border border-paper/25 bg-ink/70 text-paper transition-colors hover:border-signal hover:text-signal focus-ring md:right-6 md:top-6"
+        className="absolute right-4 top-4 flex size-11 items-center justify-center rounded-full border border-paper/25 bg-ink/70 text-paper transition-colors hover:border-accent hover:text-accent focus-ring md:right-6 md:top-6"
       >
         <svg viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
           <path d="M3 3l10 10M13 3L3 13" />

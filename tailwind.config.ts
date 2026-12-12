@@ -10,13 +10,18 @@ const config: Config = {
         line: "rgba(245,242,234,0.10)",
         paper: "#F5F2EA",
         muted: "#9C9890",
-        signal: "#35B7FF",
+        // Single accent: the sun's warm amber (links, active states, key numbers).
+        accent: "#F2A65A",
+        // Chrome/silver from the logo: UI highlights, hairlines that need presence.
+        chrome: "#C8CCD2",
+        // Cyan is kept for small functional uses only (e.g. the iris artwork).
+        cyan: "#35B7FF",
         rust: "#C1502E",
       },
       fontFamily: {
-        display: ["var(--font-cinzel)", "serif"],
-        serif: ["var(--font-instrument)", "serif"],
-        sans: ["var(--font-grotesk)", "sans-serif"],
+        heading: ["var(--font-heading)", "Helvetica Neue", "Arial", "sans-serif"],
+        sans: ["var(--font-body)", "Helvetica Neue", "Arial", "sans-serif"],
+        logo: ["var(--font-logo)", "serif"],
       },
       maxWidth: {
         copy: "38rem",

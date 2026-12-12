@@ -123,7 +123,7 @@ export const STUDIO_WORK: StudioWork[] = [
     runtime: "1:04",
     tagline: "Conversation, framed like a show.",
     description:
-      "We produce podcasts end to end: a styled set, multi-camera coverage, professional audio and a polished edit with cinematic touches, so every episode looks as good as it sounds.",
+      "We produce the whole podcast: a styled set, multi-camera coverage, professional audio and an edit with cinematic touches, so every episode looks as good as it sounds.",
     img: "/video/studio/podcast-v2-poster.jpg",
     video: {
       poster: "/video/studio/podcast-v2-poster.jpg",

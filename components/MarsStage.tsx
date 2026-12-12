@@ -102,7 +102,7 @@ export default function MarsStage({ stops }: { stops: Stop[] }) {
   return (
     <section
       className={`mars-stage${ready ? " ready" : ""}${ok ? "" : " nogl"}`}
-      aria-label="Linc Productions systems"
+      aria-label="Linc Productions services"
     >
       <canvas ref={skyRef} className="mars-sky" aria-hidden="true" />
       <div ref={markersRef} className="mars-markers" />
@@ -112,7 +112,7 @@ export default function MarsStage({ stops }: { stops: Stop[] }) {
         <button type="button" className="mars-nav" onClick={() => select(prevIdx)}>
           <span className="mars-dot">{pad(prevIdx)}</span>{" "}
           <span className="mars-nav-t">{stops[prevIdx].short}</span>
-          <span className="vh">, previous system: {stops[prevIdx].title}</span>
+          <span className="vh">, previous service: {stops[prevIdx].title}</span>
         </button>
         <Link href="/strategy" className="mars-cta">
           Discuss this project
@@ -120,15 +120,15 @@ export default function MarsStage({ stops }: { stops: Stop[] }) {
         <button type="button" className="mars-nav mars-nav-r" onClick={() => select(nextIdx)}>
           <span className="mars-dot">{pad(nextIdx)}</span>{" "}
           <span className="mars-nav-t">{stops[nextIdx].short}</span>
-          <span className="vh">, next system: {stops[nextIdx].title}</span>
+          <span className="vh">, next service: {stops[nextIdx].title}</span>
         </button>
       </div>
 
       <header className="mars-head">
         <p className="mars-kick">
-          System {pad(i)} / {String(count).padStart(2, "0")}
+          {pad(i)} / {String(count).padStart(2, "0")}
         </p>
-        <h1 className="mars-h1">Six systems. One studio.</h1>
+        <h1 className="mars-h1">We offer six services, all run from one studio.</h1>
       </header>
 
       <aside className="mars-panel" aria-live="polite" key={s.id}>
@@ -140,7 +140,7 @@ export default function MarsStage({ stops }: { stops: Stop[] }) {
           ))}
         </ul>
         <Link href="/strategy" className="mars-link">
-          Book a Strategy Session →
+          Book a strategy session
         </Link>
       </aside>
 
@@ -183,7 +183,7 @@ export default function MarsStage({ stops }: { stops: Stop[] }) {
         </div>
       </div>
 
-      <a href="#all-systems" className="mars-down" aria-label="See all systems">
+      <a href="#all-services" className="mars-down" aria-label="See all services">
         ↓
       </a>
     </section>

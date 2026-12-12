@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 export const metadata = {
-  title: { absolute: "Accessibility — Linc Productions" },
+  title: { absolute: "Accessibility | Linc Productions" },
   description: "How Linc Productions approaches accessibility on lincproductions.com, known limitations, and how to reach us.",
 };
 
@@ -41,8 +41,7 @@ const LIMITS = [
 export default function AccessibilityPage() {
   return (
     <section className="container-edit py-20 md:py-28">
-      <span className="kicker">Accessibility</span>
-      <h1 className="mt-4 max-w-2xl font-serif text-4xl text-paper md:text-5xl">Built to be used by everyone.</h1>
+            <h1 className="mt-4 max-w-2xl font-heading text-4xl text-paper md:text-5xl">We want this site to work for everyone who visits it.</h1>
       <p className="mt-6 max-w-copy text-base leading-relaxed text-muted md:text-lg">
         Linc Productions wants this site to work for as many people as possible, whatever device or assistive technology
         they use. We aim to meet the Web Content Accessibility Guidelines (WCAG) 2.1 at Level AA, and we test with
@@ -51,11 +50,11 @@ export default function AccessibilityPage() {
 
       <div className="mt-14 grid gap-12 md:grid-cols-2">
         <div>
-          <h2 className="font-serif text-2xl text-paper">What we&rsquo;ve done</h2>
+          <h2 className="font-heading text-2xl text-paper">What we&rsquo;ve done</h2>
           <ul className="mt-5 space-y-4 text-sm leading-relaxed text-muted md:text-base">
             {DONE.map((d) => (
               <li key={d} className="flex gap-3">
-                <span aria-hidden="true" className="mt-2.5 h-px w-4 shrink-0 bg-signal" />
+                <span aria-hidden="true" className="mt-2.5 h-px w-4 shrink-0 bg-accent" />
                 <span>{d}</span>
               </li>
             ))}
@@ -63,7 +62,7 @@ export default function AccessibilityPage() {
         </div>
 
         <div>
-          <h2 className="font-serif text-2xl text-paper">Known limitations</h2>
+          <h2 className="font-heading text-2xl text-paper">Known limitations</h2>
           <dl className="mt-5 space-y-5 text-sm leading-relaxed md:text-base">
             {LIMITS.map((l) => (
               <div key={l.title} className="border-b border-line pb-5">
@@ -75,11 +74,11 @@ export default function AccessibilityPage() {
         </div>
       </div>
 
-      <div className="mt-16 rounded-sm border border-line p-7 md:p-10">
-        <h2 className="font-serif text-2xl text-paper">Tell us about a problem</h2>
+      <div className="mt-16 rounded-xl border border-line p-7 md:p-10">
+        <h2 className="font-heading text-2xl text-paper">Tell us about a problem</h2>
         <p className="mt-4 max-w-copy text-sm leading-relaxed text-muted md:text-base">
           If something on this site is hard to use, or you need any of our content in another format, email us at{" "}
-          <a href={`mailto:${CONTACT}`} className="text-paper underline underline-offset-4 hover:text-signal focus-ring rounded-sm">
+          <a href={`mailto:${CONTACT}`} className="text-paper underline underline-offset-4 hover:text-accent focus-ring rounded-sm">
             {CONTACT}
           </a>
           . Tell us the page and what happened, and we&rsquo;ll get back to you as soon as we can.
@@ -88,7 +87,7 @@ export default function AccessibilityPage() {
       </div>
 
       <p className="mt-10 text-sm text-muted">
-        <Link href="/" className="tap text-paper hover:text-signal focus-ring rounded-sm">
+        <Link href="/" className="tap text-paper hover:text-accent focus-ring rounded-sm">
           ← Back to home
         </Link>
       </p>

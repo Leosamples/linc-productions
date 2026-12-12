@@ -1,40 +1,56 @@
 import type { Metadata } from "next";
-import { Cinzel, Instrument_Serif, Space_Grotesk } from "next/font/google";
+import { Cinzel } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import NavBar from "@/components/NavBar";
 import Footer from "@/components/Footer";
 import MotionToggle from "@/components/MotionToggle";
 import { MOTION_BOOT_SCRIPT } from "@/lib/motion";
 
-const cinzel = Cinzel({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-cinzel",
+/*
+ * Type system (see "Design & Copy Rules" in CLAUDE.md). Swap a family here and
+ * every page follows: components use --font-heading / --font-body / --font-logo.
+ * Fonts are self-hosted from public/fonts (Fontshare, ITF Free Font License).
+ * next/font/local generates size-adjusted fallbacks, so swapping causes no layout shift.
+ */
+const heading = localFont({
+  src: [
+    { path: "../public/fonts/CabinetGrotesk-Medium.woff2", weight: "500", style: "normal" },
+    { path: "../public/fonts/CabinetGrotesk-Bold.woff2", weight: "700", style: "normal" },
+  ],
+  variable: "--font-heading",
   display: "swap",
+  fallback: ["Helvetica Neue", "Arial", "sans-serif"],
+  adjustFontFallback: "Arial",
 });
 
-const instrument = Instrument_Serif({
-  subsets: ["latin"],
-  weight: ["400"],
-  style: ["normal", "italic"],
-  variable: "--font-instrument",
+const body = localFont({
+  src: [
+    { path: "../public/fonts/Switzer-Regular.woff2", weight: "400", style: "normal" },
+    { path: "../public/fonts/Switzer-Medium.woff2", weight: "500", style: "normal" },
+    { path: "../public/fonts/Switzer-Semibold.woff2", weight: "600", style: "normal" },
+  ],
+  variable: "--font-body",
   display: "swap",
+  fallback: ["Helvetica Neue", "Arial", "sans-serif"],
+  adjustFontFallback: "Arial",
 });
 
-const grotesk = Space_Grotesk({
+// Logotype only: the "Linc Productions" wordmark beside the logo mark.
+const logo = Cinzel({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-grotesk",
+  weight: ["400", "500"],
+  variable: "--font-logo",
   display: "swap",
 });
 
 export const metadata: Metadata = {
   title: {
-    default: "Linc Productions — Creative Operating Systems",
-    template: "%s — Linc Productions",
+    default: "Linc Productions | Brand, film and web studio",
+    template: "%s | Linc Productions",
   },
   description:
-    "Linc Productions builds brand systems, cinematic content, digital platforms, and the operating infrastructure behind serious businesses.",
+    "Linc Productions makes brand identities, websites, films, commercials and podcasts, and runs every client project through Linc OS, our private client workspace.",
 };
 
 export default function RootLayout({
@@ -43,7 +59,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${cinzel.variable} ${instrument.variable} ${grotesk.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${heading.variable} ${body.variable} ${logo.variable}`} suppressHydrationWarning>
       <head>
         {/* Applies a saved "pause motion" choice before first paint. */}
         <script dangerouslySetInnerHTML={{ __html: MOTION_BOOT_SCRIPT }} />
