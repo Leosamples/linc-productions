@@ -17,6 +17,12 @@ export type StudioVideo = {
    * isn't zoomed on hover.
    */
   keepBottomClear?: boolean;
+  /** Source aspect ratio for the full-screen player, e.g. "640 / 338". Defaults to 16:9. */
+  aspectRatio?: string;
+  /** Cap the player's width (px) so low-resolution sources aren't stretched soft. */
+  playerMaxWidth?: number;
+  /** WebVTT captions for the full video. */
+  captions?: { src: string; srcLang: string; label: string };
 };
 
 /**
@@ -30,11 +36,15 @@ export default function StudioVideoCard({
   tagline,
   description,
   video,
+  category,
+  client,
 }: {
   name: string;
   tagline: string;
   description: string;
   video: StudioVideo;
+  category?: string;
+  client?: string;
 }) {
   const { poster, preview, full, posterPosition, keepBottomClear } = video;
   const [hoverPreview, setHoverPreview] = useState(false);
@@ -105,7 +115,7 @@ export default function StudioVideoCard({
           setOpen(true);
         }}
         className="relative block aspect-[4/3] w-full overflow-hidden focus-ring"
-        aria-label={`Play the ${name.toLowerCase()} video`}
+        aria-label={`Play video: ${name}`}
         aria-haspopup="dialog"
       >
         <Image
@@ -145,7 +155,9 @@ export default function StudioVideoCard({
         </span>
       </button>
       <div className="p-6">
+        {category && <p className="mb-2 text-xs uppercase tracking-[0.14em] text-muted">{category}</p>}
         <h2 className="font-serif text-xl text-paper">{name}</h2>
+        {client && <p className="mt-1 text-xs text-muted">Client: {client}</p>}
         <p className="mt-2 text-sm leading-relaxed text-muted">{tagline}</p>
         <p className="mt-2 text-sm leading-relaxed text-muted">{description}</p>
         <Link
@@ -155,12 +167,13 @@ export default function StudioVideoCard({
           Discuss this project →
         </Link>
       </div>
-      {open && <PlayerOverlay src={full} poster={poster} label={`${name} video`} onClose={close} />}
+      {open && <PlayerOverlay video={video} label={`${name} video`} onClose={close} />}
     </div>
   );
 }
 
-function PlayerOverlay({ src, poster, label, onClose }: { src: string; poster: string; label: string; onClose: () => void }) {
+function PlayerOverlay({ video, label, onClose }: { video: StudioVideo; label: string; onClose: () => void }) {
+  const { full: src, poster, aspectRatio, playerMaxWidth, captions } = video;
   const closeRef = useRef<HTMLButtonElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -223,8 +236,11 @@ function PlayerOverlay({ src, poster, label, onClose }: { src: string; poster: s
         controls
         playsInline
         preload="none"
-        className="max-h-full w-full max-w-6xl rounded-sm bg-black shadow-2xl aspect-video"
-      />
+        className={`max-h-full w-full rounded-sm bg-black shadow-2xl ${aspectRatio ? "" : "aspect-video"} ${playerMaxWidth ? "" : "max-w-6xl"}`}
+        style={{ aspectRatio, maxWidth: playerMaxWidth }}
+      >
+        {captions && <track kind="captions" src={captions.src} srcLang={captions.srcLang} label={captions.label} />}
+      </video>
     </div>,
     document.body,
   );
