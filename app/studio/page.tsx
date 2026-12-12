@@ -6,8 +6,8 @@ import StudioVideoCard, { type StudioVideo } from "@/components/StudioVideoCard"
 const WORK = [
   { name: "Photography", tagline: "Editorial and product photography with art direction.", img: "/images/mood-newspaper.png" },
   { name: "Film", tagline: "Brand film and commercial production, concept to final cut.", img: "/images/mood-clapperboard.png" },
-  { name: "Podcast", tagline: "Conversation, framed like a show.", img: "/video/studio/podcast-poster.jpg" },
-  { name: "Commercial Production", tagline: "Stories that move people to act.", img: "/video/studio/commercial-poster.jpg" },
+  { name: "Podcast", tagline: "Conversation, framed like a show.", img: "/video/studio/podcast-v2-poster.jpg" },
+  { name: "Commercial Production", tagline: "Stories that move people to act.", img: "/video/studio/commercial-v2-poster.jpg" },
 ];
 
 /** Cards with a video reel: poster, hover preview and full-screen player. */
@@ -16,19 +16,18 @@ const VIDEO_CARDS: Record<string, { description: string; video: StudioVideo }> =
     description:
       "We produce podcasts end to end: a styled set, multi-camera coverage, professional audio and a polished edit with cinematic touches, so every episode looks as good as it sounds.",
     video: {
-      poster: "/video/studio/podcast-poster.jpg",
-      preview: "/video/studio/podcast-preview.mp4",
-      full: "/video/studio/podcast.mp4",
+      poster: "/video/studio/podcast-v2-poster.jpg",
+      preview: "/video/studio/podcast-v2-preview.mp4",
+      full: "/video/studio/podcast-v2.mp4",
     },
   },
   "Commercial Production": {
     description:
-      "Narrative-driven commercials with a clear message at the center. Shot for Positive Impact Health Centers, a dramatized story that moves from the family table to the exam room, directed and edited to earn trust and prompt action.",
+      "Narrative-driven commercials with a clear message at the center. A dramatized story that moves from the family table to the exam room, directed and edited to earn trust and prompt action.",
     video: {
-      poster: "/video/studio/commercial-poster.jpg",
-      preview: "/video/studio/commercial-preview.mp4",
-      full: "/video/studio/commercial.mp4",
-      posterPosition: "80% 50%", // keeps the brand logo (bottom right) inside the 4:3 crop
+      poster: "/video/studio/commercial-v2-poster.jpg",
+      preview: "/video/studio/commercial-v2-preview.mp4",
+      full: "/video/studio/commercial-v2.mp4",
       keepBottomClear: true, // the opening's dramatization disclaimer sits bottom-center
     },
   },

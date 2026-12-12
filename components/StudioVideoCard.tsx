@@ -9,7 +9,7 @@ export type StudioVideo = {
   poster: string;
   preview: string;
   full: string;
-  /** CSS object-position for the poster in the 4:3 frame (keeps e.g. a logo in view). */
+  /** CSS object-position for the poster in the 4:3 frame. */
   posterPosition?: string;
   /**
    * The bottom of the frame carries something that must stay visible (e.g. an
