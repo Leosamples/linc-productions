@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Plate from "@/components/Plate";
 
 export const metadata = {
   title: { absolute: "Accessibility | Linc Productions" },
@@ -40,7 +41,9 @@ const LIMITS = [
 
 export default function AccessibilityPage() {
   return (
-    <section className="container-edit py-20 md:py-28">
+    <section className="relative isolate">
+<Plate variant="hero" bloom="left" />
+<div className="container-edit py-20 md:py-28">
             <h1 className="mt-4 max-w-2xl font-heading text-4xl text-paper md:text-5xl">We want this site to work for everyone who visits it.</h1>
       <p className="mt-6 max-w-copy text-base leading-relaxed text-muted md:text-lg">
         Linc Productions wants this site to work for as many people as possible, whatever device or assistive technology
@@ -91,6 +94,7 @@ export default function AccessibilityPage() {
           ← Back to home
         </Link>
       </p>
-    </section>
+    </div>
+</section>
   );
 }

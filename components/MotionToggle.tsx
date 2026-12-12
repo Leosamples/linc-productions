@@ -4,8 +4,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { isMotionPaused, onMotionChange, setMotionPaused } from "@/lib/motion";
 
-/** Pages with ambient animation that runs longer than five seconds. */
-const AMBIENT_ROUTES = new Set(["/", "/services", "/linc-os"]);
+/** Every page has ambient motion (backdrop animation or plate parallax) except the invoice tool. */
+const NO_MOTION_ROUTES = new Set(["/invoice"]);
 
 /**
  * Visible Pause/Play control for ambient motion (WCAG 2.2.2). Hidden when the
@@ -29,7 +29,7 @@ export default function MotionToggle() {
     };
   }, []);
 
-  if (reduced || !AMBIENT_ROUTES.has(pathname)) return null;
+  if (reduced || NO_MOTION_ROUTES.has(pathname)) return null;
 
   return (
     <button

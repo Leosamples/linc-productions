@@ -1,10 +1,13 @@
 import Link from "next/link";
+import Plate from "@/components/Plate";
 
 export const metadata = { title: { absolute: "Page not found | Linc Productions" } };
 
 export default function NotFound() {
   return (
-    <section className="container-edit py-28 text-center md:py-40">
+    <section className="relative isolate">
+<Plate variant="cta" bloom="center" />
+<div className="container-edit py-28 text-center md:py-40">
       <span className="section-no">404</span>
       <h1 className="mx-auto mt-4 max-w-xl font-heading text-4xl text-paper md:text-5xl">This page doesn&rsquo;t exist.</h1>
       <p className="mx-auto mt-5 max-w-md text-base leading-relaxed text-muted">
@@ -18,6 +21,7 @@ export default function NotFound() {
           See the studio
         </Link>
       </div>
-    </section>
+    </div>
+</section>
   );
 }

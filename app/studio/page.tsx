@@ -1,12 +1,15 @@
 import Reveal from "@/components/Reveal";
 import ScreeningRoom from "@/components/ScreeningRoom";
 import { orderedWork } from "@/components/studioData";
+import Plate from "@/components/Plate";
 
 export const metadata = { title: { absolute: "Studio | Linc Productions" } };
 
 export default function StudioPage() {
   return (
-    <section className="container-edit py-20 md:py-28">
+    <section className="relative isolate">
+<Plate variant="mid" bloom="right" />
+<div className="container-edit py-20 md:py-28">
       <Reveal>
         <h1 className="max-w-3xl font-heading text-4xl text-paper md:text-6xl">
           These are the films, podcasts and photo projects we have made.
@@ -19,6 +22,7 @@ export default function StudioPage() {
       <div className="mt-14 md:mt-20">
         <ScreeningRoom work={orderedWork()} />
       </div>
-    </section>
+    </div>
+</section>
   );
 }

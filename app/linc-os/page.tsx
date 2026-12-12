@@ -5,6 +5,7 @@ import Link from "next/link";
 import Reveal from "@/components/Reveal";
 import IrisBackdrop, { type IrisOverride } from "@/components/iris/IrisBackdrop";
 import { FeatureGrid, HeroPreview, Journey, Showcase } from "@/components/linc-os/Interactive";
+import Plate from "@/components/Plate";
 
 export const metadata: Metadata = {
   title: { absolute: "Linc OS: the client workspace | Linc Productions" },
@@ -73,7 +74,9 @@ export default function LincOsPage() {
       </section>
 
       {/* Asymmetric split with a sticky heading */}
-      <section className={SECTION}>
+      <section className="relative isolate">
+<Plate variant="mid" bloom="right" />
+<div className={SECTION}>
         <div className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-20">
           <div>
             <h2 className="font-heading text-4xl text-paper md:text-5xl lg:sticky lg:top-32">
@@ -91,28 +94,37 @@ export default function LincOsPage() {
             </p>
           </Reveal>
         </div>
-      </section>
+      </div>
+</section>
 
       {/* The page's one card grid: parallel features */}
-      <section id="experience" className={`${SECTION} scroll-mt-28`}>
+      <section className="relative isolate">
+<Plate variant="mid" bloom="left" />
+<div id="experience" className={`${SECTION} scroll-mt-28`}>
         <Reveal>
           <h2 className="max-w-2xl font-heading text-4xl text-paper md:text-5xl">Here is what the workspace holds.</h2>
         </Reveal>
         <FeatureGrid />
-      </section>
+      </div>
+</section>
 
       {/* Stepper */}
-      <section className={SECTION}>
+      <section className="relative isolate">
+<Plate variant="hero" bloom="center" />
+<div className={SECTION}>
         <Reveal>
           <h2 className="max-w-3xl font-heading text-4xl text-paper md:text-5xl">
             Your workspace follows the project from the first call to launch.
           </h2>
         </Reveal>
         <Journey />
-      </section>
+      </div>
+</section>
 
       {/* Text beside a live preview */}
-      <section id="showcase" className={`${SECTION} scroll-mt-24`}>
+      <section className="relative isolate">
+<Plate variant="mid" bloom="right" />
+<div id="showcase" className={`${SECTION} scroll-mt-24`}>
         <div className="grid gap-10 lg:grid-cols-[0.8fr_1.6fr] lg:items-start">
           <Reveal>
             <h2 className="font-heading text-4xl text-paper md:text-5xl">Look around the preview.</h2>
@@ -124,19 +136,25 @@ export default function LincOsPage() {
             <Showcase />
           </Reveal>
         </div>
-      </section>
+      </div>
+</section>
 
       {/* One large statement */}
-      <section className="container-edit py-28 md:py-40">
+      <section className="relative isolate">
+<Plate variant="cta" bloom="left" />
+<div className="container-edit py-28 md:py-40">
         <Reveal>
           <p className="max-w-4xl font-heading text-4xl leading-[1.05] text-paper md:text-6xl">
             We built Linc OS so our time goes into your work instead of into email.
           </p>
         </Reveal>
-      </section>
+      </div>
+</section>
 
       {/* Closing panel */}
-      <section className={SECTION}>
+      <section className="relative isolate">
+<Plate variant="cta" bloom="center" />
+<div className={SECTION}>
         <Reveal className="lo-access">
           <h2 className="font-heading text-3xl text-paper md:text-5xl">Linc OS is for active clients.</h2>
           <p className="mx-auto mt-5 max-w-copy text-paper/80">
@@ -148,7 +166,8 @@ export default function LincOsPage() {
             <SecondaryCta href={CLIENT_LOGIN}>Client sign-in</SecondaryCta>
           </div>
         </Reveal>
-      </section>
+      </div>
+</section>
     </div>
   );
 }

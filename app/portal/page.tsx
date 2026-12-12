@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Reveal from "@/components/Reveal";
+import Plate from "@/components/Plate";
 
 export const metadata = { title: { absolute: "Client portal preview | Linc Productions" } };
 
@@ -32,7 +33,9 @@ const INVOICES = [
 
 export default function PortalPage() {
   return (
-    <section className="container-edit py-20 md:py-28">
+    <section className="relative isolate">
+<Plate variant="hero" bloom="left" />
+<div className="container-edit py-20 md:py-28">
       <Reveal>
         <h1 className="max-w-3xl font-heading text-4xl text-paper md:text-6xl">
           Your projects, files and approvals sit together in one client portal.
@@ -115,6 +118,7 @@ export default function PortalPage() {
           Book a strategy session
         </Link>
       </div>
-    </section>
+    </div>
+</section>
   );
 }

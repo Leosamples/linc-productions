@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import MarsStage from "@/components/MarsStage";
 import { STOPS } from "@/components/servicesData";
+import Plate from "@/components/Plate";
 
 export const metadata: Metadata = {
   title: { absolute: "Services | Linc Productions" },
@@ -13,7 +14,9 @@ export default function ServicesPage() {
   return (
     <>
       <MarsStage stops={STOPS} />
-      <section id="all-services" className="container-edit py-24 md:py-32">
+      <section className="relative isolate">
+<Plate variant="mid" bloom="left" />
+<div id="all-services" className="container-edit py-24 md:py-32">
         <h2 className="max-w-3xl font-heading text-4xl text-paper md:text-5xl">Here is what each service includes.</h2>
         <ol className="mt-14 border-t border-line">
           {STOPS.map((s, n) => (
@@ -39,7 +42,8 @@ export default function ServicesPage() {
             Book a strategy session
           </Link>
         </div>
-      </section>
+      </div>
+</section>
     </>
   );
 }

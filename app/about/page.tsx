@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Reveal from "@/components/Reveal";
+import Plate from "@/components/Plate";
 
 export const metadata = { title: { absolute: "About | Linc Productions" } };
 
@@ -12,7 +13,9 @@ const DO = [
 
 export default function AboutPage() {
   return (
-    <section className="container-edit py-20 md:py-28">
+    <section className="relative isolate">
+<Plate variant="hero" bloom="right" />
+<div className="container-edit py-20 md:py-28">
       <Reveal>
         <h1 className="max-w-3xl font-heading text-4xl text-paper md:text-6xl">
           We make brands, websites and films, and we stay with clients after launch.
@@ -50,6 +53,7 @@ export default function AboutPage() {
           </div>
         </Reveal>
       </div>
-    </section>
+    </div>
+</section>
   );
 }

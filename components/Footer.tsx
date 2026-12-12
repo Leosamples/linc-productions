@@ -1,8 +1,10 @@
 import Link from "next/link";
+import Plate from "@/components/Plate";
 
 export default function Footer() {
   return (
-    <footer className="relative border-t border-line bg-ink">
+    <footer className="relative isolate border-t border-line">
+      <Plate variant="cta" bloom="right" />
       <div className="container-edit grid gap-10 py-16 md:grid-cols-[1.3fr_1fr_1fr] md:py-20">
         <div>
           <div className="font-logo text-sm tracking-[0.08em] text-paper">
