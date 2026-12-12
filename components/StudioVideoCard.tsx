@@ -172,7 +172,7 @@ export default function StudioVideoCard({
   );
 }
 
-function PlayerOverlay({ video, label, onClose }: { video: StudioVideo; label: string; onClose: () => void }) {
+export function PlayerOverlay({ video, label, onClose }: { video: StudioVideo; label: string; onClose: () => void }) {
   const { full: src, poster, aspectRatio, playerMaxWidth, captions } = video;
   const closeRef = useRef<HTMLButtonElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);

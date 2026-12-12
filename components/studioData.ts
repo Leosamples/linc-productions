@@ -19,15 +19,21 @@ export type StudioWork = {
   video?: StudioVideo;
   description?: string;
   category?: string;
+  /** Short format label shown in the metadata line, e.g. "Video podcast". */
+  format?: string;
+  /** Runtime of the full film (m:ss), measured from the file. Omitted for stills. */
+  runtime?: string;
   client?: string;
 };
 
 export const STUDIO_WORK: StudioWork[] = [
-  { name: "Photography", tagline: "Editorial and product photography with art direction.", img: "/images/mood-newspaper.png" },
-  { name: "Film", tagline: "Brand film and commercial production, concept to final cut.", img: "/images/mood-clapperboard.png" },
+  { name: "Photography", category: "Photography", format: "Editorial & product", tagline: "Editorial and product photography with art direction.", img: "/images/mood-newspaper.png" },
+  { name: "Film", category: "Film", format: "Brand film", tagline: "Brand film and commercial production, concept to final cut.", img: "/images/mood-clapperboard.png" },
   {
     name: "60 Years, In Their Own Words",
     category: "Documentary / Brand Film",
+    format: "Anniversary film",
+    runtime: "4:52",
     client: showClient ? DOCUMENTARY_CLIENT : undefined,
     tagline: "A milestone told by the people who lived it.",
     description:
@@ -45,6 +51,9 @@ export const STUDIO_WORK: StudioWork[] = [
   },
   {
     name: "Podcast",
+    category: "Podcast",
+    format: "Video podcast",
+    runtime: "1:04",
     tagline: "Conversation, framed like a show.",
     description:
       "We produce podcasts end to end: a styled set, multi-camera coverage, professional audio and a polished edit with cinematic touches, so every episode looks as good as it sounds.",
@@ -58,6 +67,9 @@ export const STUDIO_WORK: StudioWork[] = [
   },
   {
     name: "Commercial Production",
+    category: "Commercial",
+    format: "Commercial spot",
+    runtime: "0:47",
     tagline: "Stories that move people to act.",
     description:
       "Narrative-driven commercials with a clear message at the center. A dramatized story that moves from the family table to the exam room, directed and edited to earn trust and prompt action.",

@@ -1,7 +1,5 @@
-import Image from "next/image";
-import Link from "next/link";
 import Reveal from "@/components/Reveal";
-import StudioVideoCard from "@/components/StudioVideoCard";
+import ScreeningRoom from "@/components/ScreeningRoom";
 import { STUDIO_WORK } from "@/components/studioData";
 
 export const metadata = { title: { absolute: "Studio — Linc Productions" } };
@@ -20,42 +18,8 @@ export default function StudioPage() {
         </p>
       </Reveal>
 
-      <div className="mt-14 grid gap-6 sm:grid-cols-2">
-        {STUDIO_WORK.map((w) => w.video ? (
-          <Reveal key={w.name}>
-            <StudioVideoCard
-              name={w.name}
-              tagline={w.tagline}
-              description={w.description ?? ""}
-              video={w.video}
-              category={w.category}
-              client={w.client}
-            />
-          </Reveal>
-        ) : (
-          <Reveal key={w.name}>
-            <div className="group overflow-hidden rounded-sm border border-line">
-              <div className="relative aspect-[4/3] overflow-hidden">
-                <Image
-                  src={w.img}
-                  alt=""
-                  fill
-                  className="object-cover transition-transform duration-700 group-hover:scale-105"
-                />
-              </div>
-              <div className="p-6">
-                <h2 className="font-serif text-xl text-paper">{w.name}</h2>
-                <p className="mt-2 text-sm leading-relaxed text-muted">{w.tagline}</p>
-                <Link
-                  href="/strategy"
-                  className="tap mt-3 inline-block focus-ring rounded-sm text-sm text-muted transition-colors hover:text-signal"
-                >
-                  Discuss this project →
-                </Link>
-              </div>
-            </div>
-          </Reveal>
-        ))}
+      <div className="mt-14 md:mt-20">
+        <ScreeningRoom work={STUDIO_WORK} />
       </div>
     </section>
   );
