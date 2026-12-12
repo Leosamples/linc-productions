@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { IRIS_FRAG, IRIS_VERT } from "./irisShader";
+import { isMotionPaused, onMotionChange } from "@/lib/motion";
 
 // Full-screen macro iris behind the /linc-os page.
 //
@@ -256,7 +257,7 @@ export default function IrisBackdrop({ override = null, fadeBelowHero = false }:
     }
 
     function play() {
-      if (dead || reduce || !gl || running || !visible || !onScreen || covered) return;
+      if (dead || reduce || isMotionPaused() || !gl || running || !visible || !onScreen || covered) return;
       running = true;
       last = performance.now();
       raf = requestAnimationFrame(frame);
@@ -302,7 +303,7 @@ export default function IrisBackdrop({ override = null, fadeBelowHero = false }:
     const onResize = () => {
       resize();
       onScroll();
-      if (reduce) drawStill();
+      if (reduce || isMotionPaused()) drawStill();
     };
     const onVisibility = () => {
       visible = !document.hidden;
@@ -338,7 +339,7 @@ export default function IrisBackdrop({ override = null, fadeBelowHero = false }:
     const onRestored = () => {
       if (init()) {
         resize();
-        if (reduce) drawStill();
+        if (reduce || isMotionPaused()) drawStill();
         else play();
       }
     };
@@ -371,11 +372,22 @@ export default function IrisBackdrop({ override = null, fadeBelowHero = false }:
       if (!init()) return; // CSS fallback stays visible
       onScroll();
       resize();
-      if (reduce) drawStill();
+      if (reduce || isMotionPaused()) drawStill();
       else play();
     };
     const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
     const bootHandle = ric ? ric(boot, { timeout: 600 }) : window.setTimeout(boot, 120);
+
+    // "Pause motion" freezes the iris on its current frame (and any video base layer).
+    const offMotion = onMotionChange((paused) => {
+      if (media instanceof HTMLVideoElement) {
+        if (paused) media.pause();
+        else if (!reduce) media.play().catch(() => {});
+      }
+      if (paused) pause();
+      else play();
+    });
+    if (isMotionPaused() && media instanceof HTMLVideoElement) media.pause();
 
     const io = new IntersectionObserver((entries) => {
       onScreen = entries.some((en) => en.isIntersecting);
@@ -397,6 +409,7 @@ export default function IrisBackdrop({ override = null, fadeBelowHero = false }:
     }
 
     return () => {
+      offMotion();
       dead = true;
       pause();
       const cic = (window as unknown as { cancelIdleCallback?: (h: number) => void }).cancelIdleCallback;
@@ -426,8 +439,8 @@ export default function IrisBackdrop({ override = null, fadeBelowHero = false }:
       <div className="iris-fallback" />
       <canvas ref={canvasRef} className="iris-canvas absolute inset-0 h-full w-full" />
       {/* readability: dark on the left where the copy sits, clear by 60% */}
-      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(5,5,5,0.6)_0%,rgba(5,5,5,0.45)_30%,rgba(5,5,5,0)_60%)]" />
-      <div className="absolute inset-0 bg-ink/30 md:hidden" />
+      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(5,5,5,0.86)_0%,rgba(5,5,5,0.76)_36%,rgba(5,5,5,0)_64%)]" />
+      <div className="absolute inset-0 bg-ink/60 md:hidden" />
       {fadeBelowHero && <div ref={shadeRef} className="absolute inset-0 bg-[#070708]" style={{ opacity: 0 }} />}
     </div>
   );

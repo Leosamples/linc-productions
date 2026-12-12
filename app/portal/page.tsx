@@ -1,6 +1,8 @@
 import Link from "next/link";
 import Reveal from "@/components/Reveal";
 
+export const metadata = { title: { absolute: "Client Portal Preview — Linc Productions" } };
+
 const PROJECTS = [
   { name: "Brand System Refresh", stage: "In Production" },
   { name: "Website Redesign", stage: "Review" },
@@ -111,7 +113,7 @@ export default function PortalPage() {
       <div className="mt-14 text-center">
         <Link
           href="/strategy"
-          className="focus-ring rounded-sm text-sm text-paper transition-colors hover:text-signal"
+          className="tap focus-ring rounded-sm text-sm text-paper transition-colors hover:text-signal"
         >
           Open Strategy Session →
         </Link>

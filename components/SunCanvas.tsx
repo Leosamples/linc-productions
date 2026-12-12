@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { MotionValue } from "framer-motion";
+import { isMotionPaused } from "@/lib/motion";
 
 // Animated Sun: draws the sun image in WebGL with a slowly churning surface,
 // shimmering granules and flares licking off the edge. Falls back to the still
@@ -103,7 +104,7 @@ export default function SunCanvas({ visibility }: { visibility: MotionValue<numb
     const start = performance.now();
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      if (!ready || document.hidden || visibility.get() < 0.01) return;
+      if (!ready || document.hidden || isMotionPaused() || visibility.get() < 0.01) return;
       if (now - last < 33) return; // ~30 fps is plenty for slow plasma
       last = now;
       gl.uniform1f(uT, (now - start) / 1000);

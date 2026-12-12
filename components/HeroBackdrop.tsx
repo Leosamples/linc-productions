@@ -1,12 +1,23 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { isMotionPaused, onMotionChange } from "@/lib/motion";
 
 // Fixed earth video that stays behind the whole page while scrolling.
 // A dark shade fades in as the visitor scrolls past the hero so the
 // content below stays readable while the globe keeps glowing behind it.
 export default function HeroBackdrop() {
   const shadeRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  // "Pause motion" stops the looping Earth video.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    const apply = (paused: boolean) => (paused ? v.pause() : v.play().catch(() => {}));
+    if (isMotionPaused()) v.pause();
+    return onMotionChange(apply);
+  }, []);
 
   useEffect(() => {
     const shade = shadeRef.current;
@@ -33,6 +44,7 @@ export default function HeroBackdrop() {
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
       <video
+        ref={videoRef}
         autoPlay
         muted
         loop

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createMars } from "@/lib/marsStage";
 import { createSky } from "@/lib/marsSky";
 import type { Stop } from "@/components/servicesData";
+import { isMotionPaused, onMotionChange } from "@/lib/motion";
 
 const TOUR_MS = 7500;
 const pad = (n: number) => String(n + 1).padStart(2, "0");
@@ -26,7 +27,7 @@ export default function MarsStage({ stops }: { stops: Stop[] }) {
   const count = stops.length;
 
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setPlaying(false);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || isMotionPaused()) setPlaying(false);
     const markersEl = markersRef.current;
     const skyEl = skyRef.current;
     if (!markersEl || !markersEl.parentElement) return;
@@ -68,6 +69,9 @@ export default function MarsStage({ stops }: { stops: Stop[] }) {
     engine.current?.focus(i);
   }, [i]);
 
+  // Site-wide "Pause motion" also stops the auto tour.
+  useEffect(() => onMotionChange((paused) => paused && setPlaying(false)), []);
+
   useEffect(() => {
     if (!playing) return;
     const id = window.setInterval(() => setI((v) => (v + 1) % count), TOUR_MS);
@@ -105,16 +109,18 @@ export default function MarsStage({ stops }: { stops: Stop[] }) {
       <div className="mars-veil" aria-hidden="true" />
 
       <div className="mars-top">
-        <button type="button" className="mars-nav" onClick={() => select(prevIdx)} aria-label={`Previous system: ${stops[prevIdx].title}`}>
-          <span className="mars-dot">{pad(prevIdx)}</span>
+        <button type="button" className="mars-nav" onClick={() => select(prevIdx)}>
+          <span className="mars-dot">{pad(prevIdx)}</span>{" "}
           <span className="mars-nav-t">{stops[prevIdx].short}</span>
+          <span className="vh">, previous system: {stops[prevIdx].title}</span>
         </button>
         <Link href="/strategy" className="mars-cta">
           Discuss this project
         </Link>
-        <button type="button" className="mars-nav mars-nav-r" onClick={() => select(nextIdx)} aria-label={`Next system: ${stops[nextIdx].title}`}>
-          <span className="mars-dot">{pad(nextIdx)}</span>
+        <button type="button" className="mars-nav mars-nav-r" onClick={() => select(nextIdx)}>
+          <span className="mars-dot">{pad(nextIdx)}</span>{" "}
           <span className="mars-nav-t">{stops[nextIdx].short}</span>
+          <span className="vh">, next system: {stops[nextIdx].title}</span>
         </button>
       </div>
 
@@ -162,7 +168,6 @@ export default function MarsStage({ stops }: { stops: Stop[] }) {
               key={st.id}
               type="button"
               className={`mars-ch${n === i ? " on" : ""}${n === hot ? " hot" : ""}`}
-              aria-label={st.title}
               aria-current={n === i}
               onClick={() => select(n)}
               onMouseEnter={() => over(n)}
@@ -171,6 +176,7 @@ export default function MarsStage({ stops }: { stops: Stop[] }) {
               onBlur={out}
             >
               {pad(n)}
+              <span className="vh"> {st.title}</span>
               <i className={playing && n === i ? "run" : ""} />
             </button>
           ))}

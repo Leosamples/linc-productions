@@ -8,7 +8,7 @@ import { FeatureGrid, HeroPreview, Journey, Showcase } from "@/components/linc-o
 import { Icon } from "@/components/linc-os/icons";
 
 export const metadata: Metadata = {
-  title: "Linc OS — The Linc Client Experience | Linc Productions",
+  title: { absolute: "Linc OS — The Linc Client Experience — Linc Productions" },
   description:
     "Linc OS is the private creative and brand workspace behind every Linc Productions engagement: your roadmap, meetings, reviews and brand resources in one connected space.",
 };
@@ -53,11 +53,11 @@ export default function LincOsPage() {
           <p className="mt-5 max-w-xl text-lg text-paper/90 md:text-xl">
             Introducing Linc OS — Your Private Creative &amp; Brand Workspace.
           </p>
-          <p className="mt-6 max-w-copy text-base leading-relaxed text-paper/75">
+          <p className="mt-6 max-w-copy text-base leading-relaxed text-paper/90">
             Great work requires more than creative execution. It requires clarity, communication,
             organization, and a shared understanding of where we&rsquo;re going.
           </p>
-          <p className="mt-4 max-w-copy text-base leading-relaxed text-paper/75">
+          <p className="mt-4 max-w-copy text-base leading-relaxed text-paper/90">
             Linc OS brings your work with Linc Productions into one private digital environment—giving you
             a central place to follow your brand&rsquo;s development, review creative work, access important
             resources, and stay connected throughout our partnership.

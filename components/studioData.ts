@@ -53,6 +53,7 @@ export const STUDIO_WORK: StudioWork[] = [
       poster: "/video/studio/podcast-v2-poster.jpg",
       preview: "/video/studio/podcast-v2-preview.mp4",
       full: "/video/studio/podcast-v2.mp4",
+      captions: { src: "/video/studio/podcast-v2.en.vtt", srcLang: "en", label: "English" },
     },
   },
   {
@@ -65,6 +66,7 @@ export const STUDIO_WORK: StudioWork[] = [
       poster: "/video/studio/commercial-v2-poster.jpg",
       preview: "/video/studio/commercial-v2-preview.mp4",
       full: "/video/studio/commercial-v2.mp4",
+      captions: { src: "/video/studio/commercial-v2.en.vtt", srcLang: "en", label: "English" },
       keepBottomClear: true, // the opening's dramatization disclaimer sits bottom-center
     },
   },

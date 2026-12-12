@@ -44,7 +44,7 @@ export default function SunScrollBackdrop() {
       </motion.div>
 
       {/* Keeps the copy readable where the Sun is brightest */}
-      <div className="absolute inset-0 bg-gradient-to-t from-[rgba(5,5,5,0.35)] via-[rgba(5,5,5,0.12)] to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[rgba(5,5,5,0.62)] via-[rgba(5,5,5,0.34)] to-transparent" />
     </div>
   );
 }

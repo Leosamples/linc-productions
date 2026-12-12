@@ -31,6 +31,8 @@ export default function HomePage() {
       <StarField />
       <ShootingStars fullscreen />
       <section className="relative flex min-h-[92vh] flex-col justify-center overflow-hidden">
+        {/* Soft scrim so the hero copy keeps its contrast over the bright Earth glow */}
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[62%] bg-[radial-gradient(ellipse_55%_60%_at_50%_45%,rgba(5,5,5,0.62),rgba(5,5,5,0)_72%)]" />
         <div className="container-edit relative py-24 text-center [text-shadow:0_2px_24px_rgba(0,0,0,0.55)]">
           <Reveal>
             <div className="hero-mark-wrap mb-10 flex justify-center">
@@ -55,14 +57,14 @@ export default function HomePage() {
           <Reveal delay={0.05}>
             <h1 className="mx-auto mt-8 max-w-4xl text-[2.5rem] font-bold leading-[1.05] text-paper sm:text-6xl md:text-7xl">
               Systems for{" "}
-              <span className="font-serif font-normal italic text-paper/80">serious brands</span>
+              <span className="font-serif font-normal italic text-paper">serious brands</span>
               <br />
               built to move fast.
             </h1>
           </Reveal>
 
           <Reveal delay={0.1}>
-            <p className="mx-auto mt-7 max-w-xl text-base leading-relaxed text-muted md:text-lg">
+            <p className="mx-auto mt-7 max-w-xl text-base leading-relaxed text-paper/85 md:text-lg">
               We combine cinematic storytelling, branding, content systems, and modern
               infrastructure to help businesses grow with clarity and authority.
             </p>
@@ -110,7 +112,7 @@ export default function HomePage() {
 
         <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {SIX_SYSTEMS.map((w) => (
-            <div key={w.name} className="rounded-sm border border-line bg-black/30 p-7 backdrop-blur-sm">
+            <div key={w.name} className="rounded-sm border border-line bg-black/75 p-7 backdrop-blur-sm">
               <h3 className="font-serif text-lg text-paper">{w.name}</h3>
               <p className="mt-2 text-sm text-muted">{w.tagline}</p>
             </div>
@@ -128,7 +130,7 @@ export default function HomePage() {
             <h2 className="mt-4 font-serif text-3xl text-paper md:text-4xl">
               One portal. Every engagement.
             </h2>
-            <p className="mt-5 max-w-copy text-sm leading-relaxed text-muted md:text-base">
+            <p className="mt-5 max-w-copy text-sm leading-relaxed text-paper/85 [text-shadow:0_1px_14px_rgba(0,0,0,0.85)] md:text-base">
               Projects, files, messages, approvals and invoices — every engagement lives
               inside one client portal, not a scattered inbox.
             </p>

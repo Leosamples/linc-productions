@@ -1,6 +1,8 @@
 import Link from "next/link";
 import Reveal from "@/components/Reveal";
 
+export const metadata = { title: { absolute: "About — Linc Productions" } };
+
 const DO = [
   "Cinematic photography, film, podcast and commercial production",
   "Brand identity, websites and content systems",

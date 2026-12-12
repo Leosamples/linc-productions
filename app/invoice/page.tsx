@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import InvoiceTool from "@/components/InvoiceTool";
 
 export const metadata = {
-  title: "Invoice — Linc Productions",
+  title: { absolute: "Invoice — Linc Productions" },
 };
 
 export default function InvoicePage() {

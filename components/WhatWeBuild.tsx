@@ -112,9 +112,8 @@ export default function WhatWeBuild({ items }: { items: BuildItem[] }) {
             <article className="wwb-card group" onMouseMove={track}>
               <span className="wwb-spot" aria-hidden="true" />
               <span className="wwb-topline" aria-hidden="true" />
-              <span className="wwb-index" aria-hidden="true">
-                {String(n + 1).padStart(2, "0")}
-              </span>
+              {/* Decorative watermark numeral, drawn by CSS (not text content) */}
+              <span className="wwb-index" aria-hidden="true" data-n={String(n + 1).padStart(2, "0")} />
 
               <div className="wwb-icon">{ICONS[s.title]}</div>
               <h3 className="mt-6 font-serif text-[28px] leading-[1.1] text-paper md:text-[30px]">{s.title}</h3>
@@ -129,7 +128,7 @@ export default function WhatWeBuild({ items }: { items: BuildItem[] }) {
                   ))}
                 </ul>
                 <Link href="/services" className="wwb-link focus-ring self-end">
-                  Learn more <span aria-hidden="true">→</span>
+                  Learn more<span className="vh"> about {s.title}</span> <span aria-hidden="true">→</span>
                 </Link>
               </div>
             </article>

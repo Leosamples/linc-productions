@@ -1,6 +1,8 @@
 import Reveal from "@/components/Reveal";
 import StrategyForm from "@/components/StrategyForm";
 
+export const metadata = { title: { absolute: "Book a Strategy Session — Linc Productions" } };
+
 export default function StrategyPage() {
   return (
     <section className="container-edit py-20 md:py-28">

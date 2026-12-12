@@ -4,7 +4,7 @@ import MarsStage from "@/components/MarsStage";
 import { STOPS } from "@/components/servicesData";
 
 export const metadata: Metadata = {
-  title: "Services | Linc Productions",
+  title: { absolute: "Services — Linc Productions" },
   description:
     "Six systems for serious brands: brand presence, content, funnels and lead systems, cinematic campaigns, AI-assisted creative and executive systems.",
 };

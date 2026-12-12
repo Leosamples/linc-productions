@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { isMotionPaused, onMotionChange } from "@/lib/motion";
 
 // Fixed, full-viewport starfield for the home page. Sits above the Earth/Sun
 // backdrop with mix-blend-mode: screen (so stars show over both) and below
@@ -78,7 +79,7 @@ export default function StarField() {
 
     const start = () => {
       cancelAnimationFrame(raf);
-      if (reduce) draw(performance.now());
+      if (reduce || isMotionPaused()) draw(performance.now()); // still frame
       else if (!document.hidden) raf = requestAnimationFrame(frame);
     };
     const onVisibility = () => (document.hidden ? cancelAnimationFrame(raf) : start());
@@ -90,11 +91,13 @@ export default function StarField() {
 
     size();
     start();
+    const offMotion = onMotionChange(start);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("resize", onResize);
     return () => {
       cancelAnimationFrame(raf);
       clearTimeout(rt);
+      offMotion();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("resize", onResize);
     };

@@ -4,6 +4,8 @@ import Reveal from "@/components/Reveal";
 import StudioVideoCard from "@/components/StudioVideoCard";
 import { STUDIO_WORK } from "@/components/studioData";
 
+export const metadata = { title: { absolute: "Studio — Linc Productions" } };
+
 export default function StudioPage() {
   return (
     <section className="container-edit py-20 md:py-28">
@@ -46,7 +48,7 @@ export default function StudioPage() {
                 <p className="mt-2 text-sm leading-relaxed text-muted">{w.tagline}</p>
                 <Link
                   href="/strategy"
-                  className="mt-4 inline-block focus-ring rounded-sm text-sm text-muted transition-colors hover:text-signal"
+                  className="tap mt-3 inline-block focus-ring rounded-sm text-sm text-muted transition-colors hover:text-signal"
                 >
                   Discuss this project →
                 </Link>

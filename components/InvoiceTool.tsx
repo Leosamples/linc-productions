@@ -159,7 +159,7 @@ export default function InvoiceTool() {
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3 print:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <p className="text-xs text-muted">
           Click any text to edit it. Pick services below to add line items.
         </p>
@@ -179,11 +179,11 @@ export default function InvoiceTool() {
         </div>
       </div>
 
-      <div className="mt-5 rounded-sm border border-line bg-paper p-10 text-ink print:border-none print:p-0">
-        <div className="flex items-start justify-between gap-6">
+      <div className="mt-5 rounded-sm border border-line bg-paper p-5 text-ink sm:p-10 print:border-none print:p-0">
+        <div className="flex flex-wrap items-start justify-between gap-6">
           <div>
             <div className="flex items-center gap-4">
-              <Image src="/images/logo.png" alt="" width={88} height={88} className="h-[88px] w-[88px] object-contain" />
+              <Image src="/images/logo.png" alt="" width={88} height={88} className="h-16 w-16 object-contain sm:h-[88px] sm:w-[88px]" />
               <div className="font-display text-base tracking-[0.08em] text-ink">
                 LINC<span className="text-signal">·</span>PRODUCTIONS
               </div>
@@ -192,6 +192,8 @@ export default function InvoiceTool() {
               {bizLines.map((line, i) => (
                 <div
                   key={i}
+                  role="textbox"
+                  aria-label={`Business details, line ${i + 1}`}
                   contentEditable
                   suppressContentEditableWarning
                   onBlur={(e) => {
@@ -206,33 +208,36 @@ export default function InvoiceTool() {
             </div>
           </div>
 
-          <div className="text-right">
+          <div className="sm:text-right">
             <h1 className="font-display text-2xl text-ink">Invoice</h1>
             <div className="mt-2 space-y-1.5 text-xs text-ink/60">
               <div>
                 <span className="text-ink">Invoice #</span>{" "}
                 <input
+                  aria-label="Invoice number"
                   value={invoiceNumber}
                   onChange={(e) => setInvoiceNumber(e.target.value)}
-                  className="w-28 border-b border-dashed border-ink/20 bg-transparent text-right text-ink outline-none focus:border-signal"
+                  className="w-28 min-h-6 border-b border-dashed border-ink/20 bg-transparent py-0.5 text-right text-ink outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal focus:border-signal"
                 />
               </div>
               <div>
                 <span className="text-ink">Date</span>{" "}
                 <input
                   type="date"
+                  aria-label="Invoice date"
                   value={invoiceDate}
                   onChange={(e) => setInvoiceDate(e.target.value)}
-                  className="w-32 border-b border-dashed border-ink/20 bg-transparent text-right text-ink outline-none focus:border-signal"
+                  className="w-32 min-h-6 border-b border-dashed border-ink/20 bg-transparent py-0.5 text-right text-ink outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal focus:border-signal"
                 />
               </div>
               <div>
                 <span className="text-ink">Due</span>{" "}
                 <input
                   type="date"
+                  aria-label="Due date"
                   value={dueDate}
                   onChange={(e) => setDueDate(e.target.value)}
-                  className="w-32 border-b border-dashed border-ink/20 bg-transparent text-right text-ink outline-none focus:border-signal"
+                  className="w-32 min-h-6 border-b border-dashed border-ink/20 bg-transparent py-0.5 text-right text-ink outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal focus:border-signal"
                 />
               </div>
             </div>
@@ -241,33 +246,38 @@ export default function InvoiceTool() {
 
         <div className="my-8 h-px bg-ink/10" />
 
-        <div className="flex justify-between gap-8">
-          <div className="w-1/2 text-sm leading-relaxed">
-            <div className="text-[11px] uppercase tracking-wider text-ink/50">Bill To</div>
+        <div className="flex flex-col justify-between gap-8 sm:flex-row">
+          <div className="text-sm leading-relaxed sm:w-1/2">
+            <div className="text-[11px] uppercase tracking-wider text-ink/65">Bill To</div>
             <input
+              aria-label="Client name"
               value={clientName}
               onChange={(e) => setClientName(e.target.value)}
-              className="mt-2 w-full bg-transparent font-medium text-ink outline-none"
+              className="mt-2 min-h-6 w-full bg-transparent font-medium text-ink outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal"
             />
             <input
+              aria-label="Client contact person"
               value={clientContact}
               onChange={(e) => setClientContact(e.target.value)}
-              className="w-full bg-transparent text-ink outline-none"
+              className="min-h-6 w-full bg-transparent text-ink outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal"
             />
             <input
+              aria-label="Client address"
               value={clientAddress}
               onChange={(e) => setClientAddress(e.target.value)}
-              className="w-full bg-transparent text-ink outline-none"
+              className="min-h-6 w-full bg-transparent text-ink outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal"
             />
             <input
+              type="email"
+              aria-label="Client email"
               value={clientEmail}
               onChange={(e) => setClientEmail(e.target.value)}
-              className="w-full bg-transparent text-ink outline-none"
+              className="min-h-6 w-full bg-transparent text-ink outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal"
             />
           </div>
 
-          <div className="w-1/2 text-right text-sm leading-relaxed">
-            <div className="text-[11px] uppercase tracking-wider text-ink/50">Payment</div>
+          <div className="text-sm leading-relaxed sm:w-1/2 sm:text-right">
+            <div className="text-[11px] uppercase tracking-wider text-ink/65">Payment</div>
             <div className="mt-2 text-ink/70">
               Paid securely via Stripe Checkout — click{" "}
               <span className="text-ink">Pay Invoice</span> below.
@@ -277,12 +287,13 @@ export default function InvoiceTool() {
 
         <div className="mt-7 flex flex-wrap gap-3 print:hidden">
           <select
+            aria-label="Add a service"
             onChange={(e) => {
               addService(Number(e.target.value));
               e.target.value = "-1";
             }}
             defaultValue="-1"
-            className="flex-1 min-w-[220px] rounded-sm border border-ink/15 bg-white px-3 py-2 text-sm text-ink"
+            className="min-w-0 flex-1 basis-56 rounded-sm border border-ink/15 bg-white px-3 py-2 text-sm text-ink"
           >
             <option value="-1">+ Add a service…</option>
             {SERVICES.map((s, i) => (
@@ -293,9 +304,10 @@ export default function InvoiceTool() {
           </select>
         </div>
 
-        <table className="mt-6 w-full text-sm">
+        <div className="mt-6 overflow-x-auto">
+        <table className="w-full min-w-[30rem] text-sm">
           <thead>
-            <tr className="border-b border-ink text-[11px] uppercase tracking-wider text-ink/50">
+            <tr className="border-b border-ink text-[11px] uppercase tracking-wider text-ink/65">
               <th className="pb-2 text-left font-medium">Description</th>
               <th className="pb-2 text-right font-medium">Qty</th>
               <th className="pb-2 text-right font-medium">Rate</th>
@@ -308,20 +320,23 @@ export default function InvoiceTool() {
               <tr key={it.id} className="border-b border-ink/10">
                 <td className="py-3 align-top">
                   <input
+                    aria-label="Line item description"
                     value={it.name}
                     onChange={(e) => updateItem(it.id, { name: e.target.value })}
-                    className="w-full bg-transparent font-medium text-ink outline-none"
+                    className="min-h-6 w-full bg-transparent font-medium text-ink outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal"
                   />
                   <input
+                    aria-label="Line item details"
                     value={it.sub}
                     onChange={(e) => updateItem(it.id, { sub: e.target.value })}
-                    className="mt-0.5 w-full bg-transparent text-xs text-ink/50 outline-none"
+                    className="mt-0.5 min-h-6 w-full bg-transparent text-xs text-ink/65 outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal"
                   />
                 </td>
                 <td className="py-3 text-right align-top">
                   <input
                     type="number"
                     min={0}
+                    aria-label="Quantity"
                     value={it.qty}
                     onChange={(e) => updateItem(it.id, { qty: Number(e.target.value) || 0 })}
                     className="w-14 rounded-sm border border-ink/15 bg-white px-2 py-1 text-right text-sm text-ink"
@@ -332,6 +347,7 @@ export default function InvoiceTool() {
                     type="number"
                     min={0}
                     step="0.01"
+                    aria-label="Rate"
                     value={it.rate}
                     onChange={(e) => updateItem(it.id, { rate: Number(e.target.value) || 0 })}
                     className="w-24 rounded-sm border border-ink/15 bg-white px-2 py-1 text-right text-sm text-ink"
@@ -343,8 +359,9 @@ export default function InvoiceTool() {
                 <td className="py-3 text-right align-top print:hidden">
                   <button
                     onClick={() => removeItem(it.id)}
-                    className="text-ink/30 hover:text-rust"
-                    aria-label="Remove line"
+                    type="button"
+                    className="min-h-6 min-w-6 rounded-sm px-2 py-0.5 text-base text-ink/60 hover:text-rust"
+                    aria-label={`Remove line: ${it.name || "item"}`}
                   >
                     ×
                   </button>
@@ -353,22 +370,24 @@ export default function InvoiceTool() {
             ))}
           </tbody>
         </table>
+        </div>
 
         <div className="mt-4 flex justify-end">
-          <div className="w-64 text-sm">
+          <div className="w-full max-w-64 text-sm">
             <div className="flex justify-between py-1.5">
-              <span className="text-ink/50">Subtotal</span>
+              <span className="text-ink/65">Subtotal</span>
               <span className="tabular-nums text-ink">{currency(subtotal)}</span>
             </div>
             <div className="flex items-center justify-between py-1.5">
-              <span className="text-ink/50">
+              <span className="text-ink/65">
                 Tax (
                 <input
                   type="number"
                   min={0}
+                  aria-label="Tax percent"
                   value={taxPct}
                   onChange={(e) => setTaxPct(Number(e.target.value) || 0)}
-                  className="w-10 border-b border-dashed border-ink/20 bg-transparent text-right text-ink outline-none"
+                  className="w-10 min-h-6 border-b border-dashed border-ink/20 bg-transparent text-right text-ink outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal"
                 />
                 %)
               </span>
@@ -376,7 +395,7 @@ export default function InvoiceTool() {
             </div>
             <div className="flex justify-between border-t border-ink pt-2.5 text-base font-semibold">
               <span className="text-ink">Total Due</span>
-              <span className="tabular-nums text-signal">{currency(total)}</span>
+              <span className="tabular-nums text-[#0B6FA8]">{currency(total)}</span>
             </div>
           </div>
         </div>
@@ -385,7 +404,7 @@ export default function InvoiceTool() {
           <button
             onClick={generatePayLink}
             disabled={payLoading}
-            className="rounded-sm bg-signal px-7 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="rounded-sm bg-signal px-7 py-3 text-sm font-semibold text-ink transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             {payLoading ? "Creating link…" : "Generate Payment Link"}
           </button>
@@ -399,9 +418,10 @@ export default function InvoiceTool() {
               <div className="mt-2 flex items-center gap-2">
                 <input
                   readOnly
+                  aria-label="Payment link"
                   value={payLink}
                   onFocus={(e) => e.target.select()}
-                  className="flex-1 truncate rounded-sm border border-line bg-ink px-3 py-2 text-xs text-paper outline-none"
+                  className="flex-1 truncate rounded-sm border border-line bg-ink px-3 py-2 text-xs text-paper outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal"
                 />
                 <button
                   onClick={copyPayLink}
@@ -417,34 +437,36 @@ export default function InvoiceTool() {
           )}
 
           {!payLink && (
-            <div className="text-[11px] text-ink/40">
+            <div className="text-[11px] text-ink/65">
               Creates a Stripe-hosted payment link for this exact total — card or bank transfer (ACH), no card details touch your site.
             </div>
           )}
         </div>
 
-        <div className="mt-12 flex gap-10 text-xs leading-relaxed text-ink/60">
+        <div className="mt-12 flex flex-col gap-6 text-xs leading-relaxed text-ink/70 sm:flex-row sm:gap-10">
           <div className="flex-1">
-            <div className="mb-1.5 text-[11px] uppercase tracking-wider text-ink/50">Notes</div>
+            <div className="mb-1.5 text-[11px] uppercase tracking-wider text-ink/65">Notes</div>
             <textarea
+              aria-label="Notes"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={3}
-              className="w-full resize-none bg-transparent outline-none"
+              className="w-full resize-none bg-transparent outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal"
             />
           </div>
           <div className="flex-1">
-            <div className="mb-1.5 text-[11px] uppercase tracking-wider text-ink/50">Terms</div>
+            <div className="mb-1.5 text-[11px] uppercase tracking-wider text-ink/65">Terms</div>
             <textarea
+              aria-label="Terms"
               value={terms}
               onChange={(e) => setTerms(e.target.value)}
               rows={3}
-              className="w-full resize-none bg-transparent outline-none"
+              className="w-full resize-none bg-transparent outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal"
             />
           </div>
         </div>
 
-        <div className="mt-10 text-center text-[11px] text-ink/40">
+        <div className="mt-10 text-center text-[11px] text-ink/65">
           Linc Productions · lincproductions.com
         </div>
       </div>

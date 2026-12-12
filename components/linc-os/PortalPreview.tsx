@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Icon, type IconName } from "./icons";
+import { isMotionPaused, onMotionChange } from "@/lib/motion";
 
 // Illustrative preview of the Linc OS Executive Client Portal. Layout and
 // navigation mirror the real portal (sidebar + workspace tiles); every
@@ -44,6 +45,12 @@ export default function PortalPreview({
   const [touched, setTouched] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
+  const [held, setHeld] = useState(false); // site-wide "Pause motion"
+
+  useEffect(() => {
+    setHeld(isMotionPaused());
+    return onMotionChange(setHeld);
+  }, []);
 
   useEffect(() => {
     const el = rootRef.current;
@@ -55,14 +62,14 @@ export default function PortalPreview({
 
   // Gentle auto-advance until the visitor takes over (never with reduced motion).
   useEffect(() => {
-    if (!autoplay || paused || touched || !inView) return;
+    if (!autoplay || paused || held || touched || !inView) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const id = window.setTimeout(() => {
       const i = VIEWS.findIndex((v) => v.id === view);
       setView(VIEWS[(i + 1) % VIEWS.length].id);
     }, 5200);
     return () => window.clearTimeout(id);
-  }, [autoplay, paused, touched, inView, view, setView]);
+  }, [autoplay, paused, held, touched, inView, view, setView]);
 
   const pick = (v: ViewId) => {
     setTouched(true);
@@ -138,10 +145,10 @@ export default function PortalPreview({
 function Tile({ title, tone, children }: { title: string; tone?: "warn" | "next"; children: React.ReactNode }) {
   return (
     <div className={`lp-tile ${tone ?? ""}`}>
-      <h4>
+      <p className="lp-tt">
         <i />
         {title}
-      </h4>
+      </p>
       {children}
     </div>
   );
@@ -314,7 +321,7 @@ function Head({ kicker, title }: { kicker: string; title: string }) {
   return (
     <div className="lp-head">
       <span>{kicker}</span>
-      <h3>{title}</h3>
+      <p className="lp-ht">{title}</p>
     </div>
   );
 }

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Portfolio — Linc Productions</title>
+<script>try{if(localStorage.getItem("lp-motion")==="paused")document.documentElement.dataset.motion="paused"}catch(e){}</script>
 <meta name="description" content="">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -241,9 +242,13 @@
     #lb-img { max-height: 58vh; }
     #top-actions .pill span.long { display: none; }
   }
+  /* Narrow phones: logo only (the link keeps its "Linc Productions home" label) so all three buttons fit. */
+  @media (max-width: 480px) { #top-mark { display: none; } }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: 0.01ms !important; transition-delay: 0s !important; }
   }
+  /* "Pause motion" (same preference as the rest of lincproductions.com) */
+  html[data-motion="paused"] *, html[data-motion="paused"] *::before, html[data-motion="paused"] *::after { animation-play-state: paused !important; }
 
   /* ── Deep-space backdrop (below #stage) ── */
   #space{--earth:clamp(58px,8.6vw,170px);position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden;transition:opacity .7s ease}
@@ -360,6 +365,7 @@
     <span class="wordmark" id="top-mark"></span>
   </a>
   <div id="top-actions">
+    <button class="pill" id="motion-toggle" type="button">Pause <span class="long">motion</span></button>
     <button class="pill" id="open-grid" type="button">Index <span class="long">view</span></button>
     <button class="pill" id="open-menu" type="button" aria-haspopup="dialog">Menu</button>
   </div>
@@ -774,7 +780,7 @@
     if (!s.dragging) {
       s.ry += s.vy; s.rx += s.vx;
       s.vy *= 0.95; s.vx *= 0.95;
-      if (!reduceMotion && !s.hold && Math.abs(s.vy) < 0.04) s.ry += 0.06;
+      if (!reduceMotion && !s.hold && document.documentElement.dataset.motion !== "paused" && Math.abs(s.vy) < 0.04) s.ry += 0.06;
     }
     s.rx = Math.max(-60, Math.min(60, s.rx));
     $("sphere").style.transform = "rotateX(" + s.rx + "deg) rotateY(" + s.ry + "deg)";
@@ -1028,6 +1034,8 @@
   function draw(t) {
     var dt = Math.min(0.05, (t - lastT) / 1000 || 0);
     lastT = t;
+    var held = document.documentElement.dataset.motion === "paused";
+    var still = reduce || held;
     par.x += (par.tx - par.x) * 0.04;
     par.y += (par.ty - par.y) * 0.04;
 
@@ -1037,14 +1045,14 @@
     var time = t / 1000;
     for (var i = 0; i < stars.length; i++) {
       var s = stars[i];
-      var alpha = reduce ? s.a : s.a * (0.7 + 0.3 * Math.sin(time * s.tw + s.ph));
+      var alpha = still ? s.a : s.a * (0.7 + 0.3 * Math.sin(time * s.tw + s.ph));
       var x = s.x - par.x * 10 * s.d, y = s.y - par.y * 7 * s.d;
       cx.fillStyle = s.warm ? "rgba(255,226,196," + alpha.toFixed(3) + ")" : "rgba(238,242,250," + alpha.toFixed(3) + ")";
       if (s.r < 0.9) cx.fillRect(x, y, s.r * 1.6, s.r * 1.6);
       else { cx.beginPath(); cx.arc(x, y, s.r, 0, Math.PI * 2); cx.fill(); }
     }
 
-    if (!reduce) {
+    if (!still) {
       if (time > nextShot) { spawnShooter(); nextShot = time + 2.5 + Math.random() * 5; }
       for (var k = shooters.length - 1; k >= 0; k--) {
         var sh = shooters[k];
@@ -1073,8 +1081,8 @@
       // Pause while the grid covers the page; resume when it closes.
       var hidden = document.body.classList.contains("gridview");
       if (videoReady && !reduce) {
-        if (hidden && !video.paused) video.pause();
-        else if (!hidden && video.paused) { var p = video.play(); if (p && p.catch) p.catch(function () {}); }
+        if ((hidden || held) && !video.paused) video.pause();
+        else if (!hidden && !held && video.paused) { var p = video.play(); if (p && p.catch) p.catch(function () {}); }
       }
     }
 
@@ -1125,6 +1133,27 @@
 
   size();
   requestAnimationFrame(draw);
+})();
+</script>
+<script>
+// "Pause motion" button: freezes the sphere's drift, the star field and the Earth video.
+(function () {
+  var b = document.getElementById("motion-toggle");
+  if (!b) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { b.hidden = true; return; }
+  var root = document.documentElement;
+  function sync() {
+    var paused = root.dataset.motion === "paused";
+    b.innerHTML = paused ? 'Play <span class="long">motion</span>' : 'Pause <span class="long">motion</span>';
+    b.setAttribute("aria-label", paused ? "Play motion" : "Pause motion");
+  }
+  b.addEventListener("click", function () {
+    var paused = root.dataset.motion !== "paused";
+    root.dataset.motion = paused ? "paused" : "running";
+    try { localStorage.setItem("lp-motion", paused ? "paused" : "running"); } catch (e) {}
+    sync();
+  });
+  sync();
 })();
 </script>
 </body>
