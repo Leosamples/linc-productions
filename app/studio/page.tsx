@@ -1,6 +1,6 @@
 import Reveal from "@/components/Reveal";
 import ScreeningRoom from "@/components/ScreeningRoom";
-import { STUDIO_WORK } from "@/components/studioData";
+import { orderedWork } from "@/components/studioData";
 
 export const metadata = { title: { absolute: "Studio — Linc Productions" } };
 
@@ -19,7 +19,7 @@ export default function StudioPage() {
       </Reveal>
 
       <div className="mt-14 md:mt-20">
-        <ScreeningRoom work={STUDIO_WORK} />
+        <ScreeningRoom work={orderedWork()} />
       </div>
     </section>
   );

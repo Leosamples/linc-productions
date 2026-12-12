@@ -468,3 +468,7 @@ html[data-motion="paused"] *::after {
   white-space: nowrap;
   border: 0;
 }
+
+/* Studio type filter: one scrollable row on phones, without scrollbar clutter. */
+.studio-filters { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.studio-filters::-webkit-scrollbar { display: none; }

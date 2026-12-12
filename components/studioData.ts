@@ -1,7 +1,39 @@
 import type { StudioVideo } from "@/components/StudioVideoCard";
 
 /**
- * Studio page content.
+ * ─── Studio page content ────────────────────────────────────────────────
+ *
+ * ADDING A NEW PRODUCTION takes two steps:
+ *
+ *   1. Drop its files into public/video/studio/:
+ *        my-film.mp4          the full film (H.264, faststart)
+ *        my-film-preview.mp4  a short muted loop for the stage
+ *        my-film-poster.jpg   a still (16:9 works best)
+ *        my-film.en.vtt       captions (optional, recommended if it has speech)
+ *
+ *   2. Add one object to STUDIO_WORK below, for example:
+ *
+ *      {
+ *        name: "My Film Title",
+ *        type: "brand-film",              // an id from STUDIO_TYPES
+ *        added: "2027-01-15",             // newest first within its type
+ *        category: "Brand Film",
+ *        format: "Brand film",
+ *        runtime: "2:30",                 // m:ss of the full film
+ *        tagline: "One short line.",
+ *        description: "Two or three sentences about the production.",
+ *        img: "/video/studio/my-film-poster.jpg",
+ *        video: {
+ *          poster: "/video/studio/my-film-poster.jpg",
+ *          preview: "/video/studio/my-film-preview.mp4",
+ *          full: "/video/studio/my-film.mp4",
+ *          captions: { src: "/video/studio/my-film.en.vtt", srcLang: "en", label: "English" },
+ *        },
+ *      },
+ *
+ * The type filter on /studio builds itself from the data: a type only shows
+ * once at least one project uses it, with its count. To add a new type (e.g.
+ * "Music Video"), add one line to STUDIO_TYPES; its position sets the order.
  *
  * showClient: set to false to hide the client on the documentary card. When it
  * is false nothing on the card, in its labels or in the player names the client.
@@ -11,8 +43,23 @@ import type { StudioVideo } from "@/components/StudioVideoCard";
 export const showClient = true;
 const DOCUMENTARY_CLIENT = "ACLU of Georgia";
 
+/** Project types, in display order. A type appears in the filter only when a project uses it. */
+export const STUDIO_TYPES = [
+  { id: "podcast", label: "Podcast" },
+  { id: "commercial", label: "Commercial" },
+  { id: "documentary", label: "Documentary" },
+  { id: "brand-film", label: "Brand Film" },
+  { id: "photography", label: "Photography" },
+] as const satisfies readonly { id: string; label: string }[];
+
+export type StudioTypeId = (typeof STUDIO_TYPES)[number]["id"];
+
 export type StudioWork = {
   name: string;
+  /** One of the ids in STUDIO_TYPES. */
+  type: StudioTypeId;
+  /** ISO date the project was added (newest first within a type). */
+  added: string;
   tagline: string;
   img: string;
   /** Present for cards with a video reel (poster, hover preview, full-screen player). */
@@ -27,10 +74,28 @@ export type StudioWork = {
 };
 
 export const STUDIO_WORK: StudioWork[] = [
-  { name: "Photography", category: "Photography", format: "Editorial & product", tagline: "Editorial and product photography with art direction.", img: "/images/mood-newspaper.png" },
-  { name: "Film", category: "Film", format: "Brand film", tagline: "Brand film and commercial production, concept to final cut.", img: "/images/mood-clapperboard.png" },
+  {
+    name: "Photography",
+    type: "photography",
+    added: "2026-10-01",
+    category: "Photography",
+    format: "Editorial & product",
+    tagline: "Editorial and product photography with art direction.",
+    img: "/images/mood-newspaper.png",
+  },
+  {
+    name: "Film",
+    type: "brand-film",
+    added: "2026-10-01",
+    category: "Film",
+    format: "Brand film",
+    tagline: "Brand film and commercial production, concept to final cut.",
+    img: "/images/mood-clapperboard.png",
+  },
   {
     name: "60 Years, In Their Own Words",
+    type: "documentary",
+    added: "2026-12-11",
     category: "Documentary / Brand Film",
     format: "Anniversary film",
     runtime: "4:52",
@@ -51,6 +116,8 @@ export const STUDIO_WORK: StudioWork[] = [
   },
   {
     name: "Podcast",
+    type: "podcast",
+    added: "2026-12-11",
     category: "Podcast",
     format: "Video podcast",
     runtime: "1:04",
@@ -67,6 +134,8 @@ export const STUDIO_WORK: StudioWork[] = [
   },
   {
     name: "Commercial Production",
+    type: "commercial",
+    added: "2026-12-11",
     category: "Commercial",
     format: "Commercial spot",
     runtime: "0:47",
@@ -83,3 +152,18 @@ export const STUDIO_WORK: StudioWork[] = [
     },
   },
 ];
+
+/** All projects grouped in STUDIO_TYPES order, newest first within a type. */
+export function orderedWork(work: StudioWork[] = STUDIO_WORK): StudioWork[] {
+  const rank = new Map<string, number>(STUDIO_TYPES.map((t, i) => [t.id, i]));
+  return [...work].sort(
+    (a, b) => (rank.get(a.type) ?? 99) - (rank.get(b.type) ?? 99) || b.added.localeCompare(a.added),
+  );
+}
+
+/** Types that at least one project uses, in display order, with counts. */
+export function typesInUse(work: StudioWork[] = STUDIO_WORK) {
+  return STUDIO_TYPES.map((t) => ({ id: t.id as string, label: t.label as string, count: work.filter((w) => w.type === t.id).length })).filter(
+    (t) => t.count > 0,
+  );
+}

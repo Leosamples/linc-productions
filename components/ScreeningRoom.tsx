@@ -2,10 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { AnimatePresence, motion } from "framer-motion";
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { PlayerOverlay } from "@/components/StudioVideoCard";
-import type { StudioWork } from "@/components/studioData";
+import { typesInUse, type StudioWork } from "@/components/studioData";
 import { isMotionPaused, onMotionChange } from "@/lib/motion";
 
 const EASE = [0.16, 1, 0.3, 1] as const; // slow ease-out
@@ -31,10 +31,16 @@ const metaLine = (w: StudioWork) => [w.category, w.format, w.runtime].filter(Boo
  * stage on the right (desktop); a stack of wide stages on phones. Only the
  * active stage loads a video, and only on desktop; everything else is a poster.
  */
-export default function ScreeningRoom({ work }: { work: StudioWork[] }) {
-  const firstVideo = Math.max(0, work.findIndex((w) => w.video));
-  const [active, setActive] = useState(firstVideo);
+const firstVideoIn = (list: StudioWork[]) => Math.max(0, list.findIndex((w) => w.video));
+
+export default function ScreeningRoom({ work: all }: { work: StudioWork[] }) {
+  const types = useMemo(() => typesInUse(all), [all]);
+  const [type, setType] = useState<string>("all");
+  const work = useMemo(() => (type === "all" ? all : all.filter((w) => w.type === type)), [all, type]);
+  const [active, setActive] = useState(() => firstVideoIn(all));
   const [layer, setLayer] = useState(0); // increments per switch so the newest stage layer sits on top
+  const [noWipe, setNoWipe] = useState(false); // applying ?type= on first load: no wipe
+  const filterRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [open, setOpen] = useState<number | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -42,6 +48,74 @@ export default function ScreeningRoom({ work }: { work: StudioWork[] }) {
   const desktop = useMedia("(min-width: 1024px)");
   const finePointer = useMedia("(hover: hover) and (pointer: fine)");
   const reduced = useMedia("(prefers-reduced-motion: reduce)");
+
+  const validType = useCallback((t: string | null) => (t && types.some((x) => x.id === t) ? t : "all"), [types]);
+
+  /** Switch filter: list fades, the stage wipes to the filter's first film. */
+  const applyType = useCallback(
+    (t: string, opts: { push?: boolean; initial?: boolean } = {}) => {
+      const next = validType(t);
+      const list = next === "all" ? all : all.filter((w) => w.type === next);
+      setType(next);
+      setActive(firstVideoIn(list));
+      if (opts.initial) setNoWipe(true);
+      else {
+        setNoWipe(false);
+        setLayer((n) => n + 1);
+      }
+      if (opts.push) {
+        const url = next === "all" ? window.location.pathname : `${window.location.pathname}?type=${encodeURIComponent(next)}`;
+        window.history.pushState(null, "", url); // shallow: no navigation, nothing reloads
+      }
+    },
+    [all, validType],
+  );
+
+  // ?type= on first load (unknown or empty falls back to All) and on Back/Forward.
+  useEffect(() => {
+    const read = (initial: boolean) => {
+      const t = validType(new URLSearchParams(window.location.search).get("type"));
+      if (initial && t === "all") return;
+      applyType(t, { initial });
+    };
+    read(true);
+    const onPop = () => read(false);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep the active filter visible in the scrollable row on phones.
+  const firstScroll = useRef(true);
+  useEffect(() => {
+    if (firstScroll.current) {
+      firstScroll.current = false;
+      if (type === "all") return; // nothing to reveal on a plain first load
+    }
+    const el = filterRefs.current[type];
+    const row = el?.parentElement;
+    if (!el || !row) return;
+    // Scroll the row only (never the page).
+    row.scrollTo({ left: el.offsetLeft - row.clientWidth / 2 + el.offsetWidth / 2, behavior: reduced ? "auto" : "smooth" });
+  }, [type, reduced]);
+
+  const filters = [{ id: "all", label: "All", count: all.length }, ...types];
+  const onFilterKey = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
+    let n = -1;
+    if (e.key === "ArrowRight") n = (i + 1) % filters.length;
+    if (e.key === "ArrowLeft") n = (i - 1 + filters.length) % filters.length;
+    if (e.key === "Home") n = 0;
+    if (e.key === "End") n = filters.length - 1;
+    if (n < 0) return;
+    e.preventDefault();
+    applyType(filters[n].id, { push: true });
+    filterRefs.current[filters[n].id]?.focus();
+  };
+  const activeFilter = filters.find((f) => f.id === type) ?? filters[0];
+  const announce = type === "all" ? `Showing all ${work.length} projects` : `Showing ${work.length} ${work.length === 1 ? "project" : "projects"}: ${activeFilter.label}`;
+  const listMotion = reduced
+    ? { initial: false as const, animate: { opacity: 1 }, exit: { opacity: 1 }, transition: { duration: 0 } }
+    : { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -4 }, transition: { duration: 0.28, ease: EASE } };
 
   const select = useCallback(
     (i: number) => {
@@ -86,14 +160,58 @@ export default function ScreeningRoom({ work }: { work: StudioWork[] }) {
   const current = work[active];
 
   return (
-    <>
+    <MotionConfig reducedMotion="user">
+      {/* ── Project-type filter ─────────────────────────────────────── */}
+      <div
+        role="tablist"
+        aria-label="Filter by project type"
+        className="studio-filters -mx-4 mb-10 flex gap-7 overflow-x-auto px-4 lg:mx-0 lg:mb-12 lg:px-0"
+      >
+        {filters.map((f, i) => {
+          const on = f.id === type;
+          return (
+            <button
+              key={f.id}
+              ref={(el) => {
+                filterRefs.current[f.id] = el;
+              }}
+              type="button"
+              role="tab"
+              id={`studio-filter-${f.id}`}
+              aria-selected={on}
+              aria-controls="studio-filter-panel"
+              tabIndex={on ? 0 : -1}
+              onClick={() => !on && applyType(f.id, { push: true })}
+              onKeyDown={(e) => onFilterKey(e, i)}
+              className={`focus-ring relative flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-sm text-[11px] uppercase tracking-[0.2em] transition-colors duration-300 ${
+                on ? "text-paper" : "text-muted hover:text-paper/85"
+              }`}
+            >
+              {f.label}
+              <span className={`tabular-nums ${on ? "text-signal" : "text-muted"}`}>{f.count}</span>
+              {on && (
+                <motion.span
+                  layoutId="studio-filter-underline"
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-1.5 h-px bg-signal"
+                  transition={{ duration: 0.45, ease: EASE }}
+                />
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <p className="vh" aria-live="polite">{announce}</p>
+
+      <div id="studio-filter-panel" role="tabpanel" aria-labelledby={`studio-filter-${type}`}>
       {/* ── Desktop: index + pinned stage ───────────────────────────── */}
       <div className="hidden lg:grid lg:grid-cols-[35fr_65fr] lg:gap-16 xl:gap-20">
         <div>
           <p id="studio-index-help" className="vh">
             Use the up and down arrow keys to preview a project. Press Enter to play the film.
           </p>
-          <div role="tablist" aria-orientation="vertical" aria-label="Studio projects" aria-describedby="studio-index-help">
+          <AnimatePresence mode="wait" initial={false}>
+          <motion.div key={type} {...listMotion} role="tablist" aria-orientation="vertical" aria-label="Studio projects" aria-describedby="studio-index-help">
             {work.map((w, i) => {
               const on = i === active;
               return (
@@ -148,7 +266,8 @@ export default function ScreeningRoom({ work }: { work: StudioWork[] }) {
                 </button>
               );
             })}
-          </div>
+          </motion.div>
+          </AnimatePresence>
         </div>
 
         <div className="relative">
@@ -157,6 +276,7 @@ export default function ScreeningRoom({ work }: { work: StudioWork[] }) {
               <Stage
                 work={current}
                 layer={layer}
+                noWipe={noWipe}
                 desktop={desktop}
                 finePointer={finePointer}
                 reduced={reduced}
@@ -169,7 +289,8 @@ export default function ScreeningRoom({ work }: { work: StudioWork[] }) {
       </div>
 
       {/* ── Phones and tablets: a stack of wide stages (posters only) ── */}
-      <ol className="flex flex-col gap-14 lg:hidden">
+      <AnimatePresence mode="wait" initial={false}>
+      <motion.ol key={type} {...listMotion} className="flex flex-col gap-14 lg:hidden">
         {work.map((w, i) => (
           <li key={w.name}>
             {w.video ? (
@@ -209,12 +330,14 @@ export default function ScreeningRoom({ work }: { work: StudioWork[] }) {
             </div>
           </li>
         ))}
-      </ol>
+      </motion.ol>
+      </AnimatePresence>
+      </div>
 
       {open !== null && work[open].video && (
         <PlayerOverlay video={work[open].video!} label={`${work[open].name} video`} onClose={closePlayer} />
       )}
-    </>
+    </MotionConfig>
   );
 }
 
@@ -223,6 +346,7 @@ export default function ScreeningRoom({ work }: { work: StudioWork[] }) {
 function Stage({
   work,
   layer,
+  noWipe,
   desktop,
   finePointer,
   reduced,
@@ -230,6 +354,7 @@ function Stage({
 }: {
   work: StudioWork;
   layer: number;
+  noWipe: boolean;
   desktop: boolean;
   finePointer: boolean;
   reduced: boolean;
@@ -286,7 +411,7 @@ function Stage({
             key={`${work.name}-${layer}`}
             className="absolute inset-0"
             style={{ zIndex: layer + 1 }}
-            initial={reduced ? false : { clipPath: "inset(0 100% 0 0)" }}
+            initial={reduced || noWipe ? false : { clipPath: "inset(0 100% 0 0)" }}
             animate={{ clipPath: "inset(0 0% 0 0)" }}
             exit={{ clipPath: "inset(0 0% 0 0)", transition: { duration: reduced ? 0 : WIPE_MS / 1000 } }}
             transition={{ duration: reduced ? 0 : WIPE_MS / 1000, ease: EASE }}
