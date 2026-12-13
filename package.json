@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "next lint",
     "archive:vendor": "esbuild scripts/archive-blob-client.mjs --bundle --format=esm --platform=browser --minify --target=es2020 --define:process.env={} --outfile=public/archive/vendor/blob-client.js",
-    "space-video": "node scripts/space-video.mjs"
+    "space-video": "node scripts/space-video.mjs",
+    "check:placeholders": "node scripts/check-placeholders.mjs",
+    "prebuild": "node scripts/check-placeholders.mjs"
   },
   "dependencies": {
     "@vercel/blob": "^2.8.1",
@@ -16,14 +18,18 @@
     "next": "14.2.35",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "stripe": "^16.8.0"
+    "stripe": "^16.8.0",
+    "three": "^0.170.0"
   },
   "devDependencies": {
     "@types/node": "^20.14.15",
     "@types/react": "^18.3.4",
     "@types/react-dom": "^18.3.0",
+    "@types/three": "^0.170.0",
     "autoprefixer": "^10.4.20",
     "esbuild": "^0.25.10",
+    "eslint": "^8.57.1",
+    "eslint-config-next": "^14.2.35",
     "postcss": "^8.4.41",
     "tailwindcss": "^3.4.10",
     "typescript": "^5.5.4"
