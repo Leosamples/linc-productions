@@ -4,8 +4,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { isMotionPaused, onMotionChange, setMotionPaused } from "@/lib/motion";
 
-/** Pages with motion that runs on its own for more than five seconds: the home globe and the Linc OS iris. */
-const AMBIENT_ROUTES = new Set(["/", "/linc-os"]);
+/** Every page has ambient motion (backdrop animation or plate parallax) except the invoice tool. */
+const NO_MOTION_ROUTES = new Set(["/invoice"]);
 
 /**
  * Visible Pause/Play control for ambient motion (WCAG 2.2.2). Hidden when the
@@ -29,13 +29,13 @@ export default function MotionToggle() {
     };
   }, []);
 
-  if (reduced || !AMBIENT_ROUTES.has(pathname)) return null;
+  if (reduced || NO_MOTION_ROUTES.has(pathname)) return null;
 
   return (
     <button
       type="button"
       onClick={() => setMotionPaused(!paused)}
-      className="focus-ring fixed bottom-4 right-4 z-40 flex min-h-9 items-center gap-2 rounded-md border border-chrome/25 bg-ink px-3.5 py-2 text-xs font-medium text-paper transition-colors hover:border-accent/50 hover:text-accent"
+      className="focus-ring fixed bottom-4 left-4 z-40 flex min-h-9 items-center gap-2 rounded-md border border-white/15 bg-black/70 px-3.5 py-2 text-xs font-medium text-paper shadow-[0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-xl transition-colors hover:border-accent/50 hover:text-accent"
     >
       {paused ? (
         <svg aria-hidden="true" viewBox="0 0 12 12" className="size-3 fill-current"><path d="M3 1.5v9L10.5 6z" /></svg>

@@ -10,15 +10,6 @@ const nextConfig = {
   // /portfolio is a standalone 3D archive page (public/archive/index.html).
   // Its content lives in public/archive/manifest.json (or the saved copy in Blob).
   // /portfolio/photos is the same page (the photo sphere).
-  // Seven-part structure (REBUILD-PLAN.md §2): old paths keep working.
-  async redirects() {
-    return [
-      { source: "/studio", destination: "/work", permanent: true },
-      { source: "/services", destination: "/what-we-build", permanent: true },
-      // The old "Portal" tab now reaches the real client sign-in (Linc OS app).
-      { source: "/portal", destination: "https://linc-os.vercel.app/client-sign-in", permanent: true },
-    ];
-  },
   async rewrites() {
     return [
       { source: "/portfolio", destination: "/archive/index.html" },

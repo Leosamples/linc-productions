@@ -1,124 +1,146 @@
+import Image from "next/image";
 import Link from "next/link";
-import EarthHero from "@/components/earth/EarthHero";
-import FeaturedWork from "@/components/work/FeaturedWork";
-import ProductionChapter from "@/components/chapters/ProductionChapter";
 import Reveal from "@/components/Reveal";
-import { Section, SectionHeading } from "@/components/site/Section";
-import { ButtonLink, TextLink } from "@/components/site/Button";
-import { APPROACH } from "@/content/home";
-import { PILLARS } from "@/content/pillars";
-import { DISCOVERY } from "@/content/site";
+import SunScrollBackdrop from "@/components/SunScrollBackdrop";
+import ShootingStars from "@/components/ShootingStars";
+import StarField from "@/components/StarField";
 
-export const metadata = {
-  title: { absolute: "Linc Productions | Brand strategy, film and digital experiences" },
-  description:
-    "Linc Productions is a strategic creative company. We work with founders, executives and brands on brand systems, content, websites and cinematic production.",
-};
+// What we make: an editorial numbered list (title + one specific sentence).
+const MAKE = [
+  { title: "Brand identity", desc: "A logo, type, color and a voice guide your team can use without calling us." },
+  { title: "Websites", desc: "Sites designed and built in-house, written in your voice and fast on a phone." },
+  { title: "Film and commercials", desc: "Brand films, commercial spots and documentary pieces, from script to final color." },
+  { title: "Podcasts", desc: "A styled set, multi-camera recording and an edit that looks as good as it sounds." },
+  { title: "Lead generation", desc: "Landing pages, booking forms and tracking that show where each inquiry came from." },
+];
+
+// How a project runs: shown beside a sticky heading.
+const STEPS = [
+  { title: "Strategy session", desc: "You answer four questions about goals, problems, revenue and team, then we talk it through." },
+  { title: "Plan", desc: "We split the work into phases with clear objectives and set them up in your Linc OS workspace." },
+  { title: "Make", desc: "Design, filming and building happen in rounds. You review each round with us before the next starts." },
+  { title: "Launch", desc: "You get the finished files and everything we built. We stay on for the next phase if you want us to." },
+];
 
 export default function HomePage() {
   return (
     <>
-      {/* A. Hero: Earth as the environment, three scroll scenes (V2 first delivery) */}
-      <EarthHero />
+      {/* 1. Full-bleed backdrop with text over it */}
+      <SunScrollBackdrop />
+      <StarField />
+      <ShootingStars fullscreen />
+      <section className="relative flex min-h-[92vh] flex-col justify-center overflow-hidden">
+        {/* Soft scrim so the hero copy keeps its contrast over the bright Earth glow */}
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[62%] bg-[radial-gradient(ellipse_55%_60%_at_50%_45%,rgba(5,5,5,0.62),rgba(5,5,5,0)_72%)]" />
+        <div className="container-edit relative py-24 text-center [text-shadow:0_2px_24px_rgba(0,0,0,0.55)]">
+          <Reveal>
+            <div className="hero-mark-wrap mb-10 flex justify-center">
+              <Image
+                src="/images/logo-full.png"
+                alt="Linc Productions"
+                width={714}
+                height={562}
+                priority
+                className="hero-mark h-auto w-56 md:w-96"
+              />
+            </div>
+          </Reveal>
 
-      {/* B. Featured work as film premieres (V2 first delivery) */}
-      <FeaturedWork />
+          <Reveal delay={0.05}>
+            <h1 className="mx-auto max-w-4xl font-heading text-[2.6rem] text-paper sm:text-6xl md:text-7xl">
+              A studio that makes your brand look as serious as your business.
+            </h1>
+          </Reveal>
 
-      {/* Sample service chapter (V2 first delivery). The other three chapters arrive in delivery 2. */}
-      <ProductionChapter />
+          <Reveal delay={0.1}>
+            <p className="mx-auto mt-7 max-w-xl text-base leading-relaxed text-paper/85 md:text-lg">
+              We design brand identities and websites, shoot films and commercials, and produce podcasts. Every client
+              project runs through Linc OS, our private workspace for plans and progress.
+            </p>
+          </Reveal>
 
-      {/* C. What we build: the four pillars (the page's one card grid) */}
-      <Section tone="raised" labelledBy="build-title">
-        <SectionHeading id="build-title" number="02">Four connected systems behind a stronger presence.</SectionHeading>
-        <ul className="mt-14 grid gap-4 md:grid-cols-2">
-          {PILLARS.map((p) => (
-            <li key={p.slug} className="rounded-xl border border-line bg-ink p-7 md:p-9">
-              <span className="section-no">{p.no}</span>
-              <h3 className="mt-3 font-heading text-2xl text-paper">{p.title}</h3>
-              <p className="mt-3 max-w-md text-paper/80">{p.summary}</p>
-              <TextLink href={`/what-we-build#${p.slug}`} className="mt-5 inline-block text-sm">About {p.title}</TextLink>
+          <Reveal delay={0.15}>
+            <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
+              <Link
+                href="/strategy"
+                className="focus-ring rounded-md bg-paper px-7 py-3 text-sm font-semibold text-ink transition-transform hover:-translate-y-0.5"
+              >
+                Book a strategy session
+              </Link>
+              <Link
+                href="/portfolio"
+                className="focus-ring rounded-md border border-chrome/40 px-7 py-3 text-sm text-paper transition-colors hover:border-accent hover:text-accent"
+              >
+                See our work
+              </Link>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      <div className="rule" />
+
+      {/* 2. Editorial numbered list with hairline dividers */}
+      <section className="container-edit py-24 md:py-32">
+        <Reveal>
+          <h2 className="max-w-3xl font-heading text-4xl text-paper md:text-5xl">
+            One team makes the five kinds of work most brands need.
+          </h2>
+        </Reveal>
+        <ol className="mt-14 border-t border-line">
+          {MAKE.map((m, i) => (
+            <li key={m.title} className="grid gap-2 border-b border-line bg-ink/70 py-7 backdrop-blur-sm md:grid-cols-[4rem_minmax(0,18rem)_1fr] md:items-baseline md:gap-8">
+              <span className="section-no">{String(i + 1).padStart(2, "0")}</span>
+              <h3 className="font-heading text-2xl text-paper md:text-[1.7rem]">{m.title}</h3>
+              <p className="max-w-xl text-paper/80">{m.desc}</p>
             </li>
           ))}
-        </ul>
-      </Section>
+        </ol>
+        <Link href="/services" className="tap mt-8 inline-block focus-ring rounded-sm text-sm text-accent hover:text-paper">
+          See all services
+        </Link>
+      </section>
 
-      {/* D. Our approach: light section, sticky heading */}
-      <Section tone="light" labelledBy="approach-title">
+      {/* 3. Two-column asymmetric split with a sticky heading */}
+      <section className="container-edit py-24 md:py-32">
         <div className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-20">
           <div>
             <div className="lg:sticky lg:top-32">
-              <SectionHeading id="approach-title" number="03">Strategy, story, systems and execution, held by one team.</SectionHeading>
-              <p className="mt-6 max-w-sm text-ink/75">The thinking comes first, and the same people carry it all the way to the finished work.</p>
+              <h2 className="font-heading text-4xl text-paper md:text-5xl">Every project follows the same four steps.</h2>
+              <p className="mt-5 max-w-sm text-paper/80">You always know what is happening this week and what you need to decide.</p>
             </div>
           </div>
-          <ol className="border-t border-ink/15">
-            {APPROACH.map((s, i) => (
-              <li key={s.title} className="grid gap-2 border-b border-ink/15 py-8 md:grid-cols-[4rem_1fr]">
+          <ol className="space-y-3">
+            {STEPS.map((s, i) => (
+              <li key={s.title} className="rounded-xl border border-line bg-ink/80 p-7 backdrop-blur-sm md:p-9">
                 <span className="section-no">{String(i + 1).padStart(2, "0")}</span>
-                <div>
-                  <h3 className="font-heading text-2xl text-ink">{s.title}</h3>
-                  <p className="mt-2 max-w-lg text-ink/75">{s.desc}</p>
-                </div>
+                <h3 className="mt-3 font-heading text-2xl text-paper">{s.title}</h3>
+                <p className="mt-3 max-w-lg text-paper/80">{s.desc}</p>
               </li>
             ))}
           </ol>
         </div>
-      </Section>
+      </section>
 
-      {/* E. Executive partnerships: single statement */}
-      <Section labelledBy="partner-title">
+      {/* 4. One large statement */}
+      <section className="container-edit py-28 md:py-40">
         <Reveal>
-          <p className="label text-paper/70">Executive partnerships</p>
-          <h2 id="partner-title" className="mt-5 max-w-4xl font-heading text-4xl leading-[1.05] text-paper md:text-6xl">
-            For leaders who want one creative partner for the long run, not a string of separate vendors.
-          </h2>
-          <p className="mt-7 max-w-copy text-paper/80">
-            An ongoing partnership keeps strategy, content, production and your website moving together month after month,
-            so each new piece builds on the last instead of starting over.
+          <p className="max-w-5xl font-heading text-4xl leading-[1.05] text-paper [text-shadow:0_2px_24px_rgba(0,0,0,0.7)] md:text-6xl">
+            Clients follow their project in Linc OS, a private workspace with their roadmap and open tasks.
           </p>
-          <div className="mt-10">
-            <ButtonLink href="/partnerships">Explore a partnership</ButtonLink>
-          </div>
-        </Reveal>
-      </Section>
-
-      {/* F. Linc OS: short and truthful */}
-      <Section tone="raised" labelledBy="os-title">
-        <div className="grid gap-10 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:items-end">
-          <SectionHeading id="os-title" number="04">Linc OS is the private workspace our clients sign in to.</SectionHeading>
-          <div>
-            <p className="max-w-copy text-paper/80">
-              It is not a product we sell. Each client gets a private space with their phased roadmap, the objectives behind
-              each phase and a shared task list, with more added as we build it.
-            </p>
-            <TextLink href="/linc-os" className="mt-6 inline-block text-sm">How Linc OS works</TextLink>
-          </div>
-        </div>
-      </Section>
-
-      {/* G. Final call to action */}
-      <Section labelledBy="cta-title" className="border-t border-line">
-        <div className="grid gap-12 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-end">
-          <div>
-            <h2 id="cta-title" className="max-w-2xl font-heading text-4xl text-paper md:text-5xl">Start with an Executive Discovery.</h2>
-            <p className="mt-6 max-w-copy text-paper/80">
-              Six short questions about where you are and where you want to go. We read every answer and reply personally.
-            </p>
-            <div className="mt-9">
-              <ButtonLink href={DISCOVERY.href}>Begin Executive Discovery</ButtonLink>
-            </div>
-          </div>
-          <div className="border-t border-line pt-6 md:border-l md:border-t-0 md:pl-10 md:pt-0">
-            <h3 className="font-heading text-xl text-paper">Have a single project in mind?</h3>
-            <p className="mt-3 text-sm text-paper/75">
-              A film, a podcast or a website does not need a partnership. Tell us about it and we will reply with next steps.
-            </p>
-            <Link href="mailto:info@lincproductions.com?subject=Project%20inquiry" className="tap focus-ring mt-4 inline-block rounded-sm text-sm text-link underline underline-offset-4">
-              info@lincproductions.com
+          <div className="mt-12 flex flex-wrap items-center gap-x-8 gap-y-4">
+            <Link
+              href="/strategy"
+              className="focus-ring rounded-md bg-paper px-7 py-3 text-sm font-semibold text-ink transition-transform hover:-translate-y-0.5"
+            >
+              Book a strategy session
+            </Link>
+            <Link href="/linc-os" className="tap focus-ring rounded-sm text-sm text-paper underline decoration-chrome/50 underline-offset-4 hover:text-accent">
+              How Linc OS works
             </Link>
           </div>
-        </div>
-      </Section>
+        </Reveal>
+      </section>
     </>
   );
 }

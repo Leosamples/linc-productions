@@ -539,14 +539,3 @@ html[data-motion="paused"] *::after {
 .plate--left { --bx: 18%; --by: 35%; }
 .plate--center { --bx: 50%; --by: 30%; }
 .plate--right { --bx: 82%; --by: 38%; }
-
-/* ── Rebuild design system (REBUILD-PLAN.md §5) ───────────────────── */
-/* Accent text links: amber on dark, darker amber on light sections. */
-.text-link { color: #F2A65A; }
-.tone-light .text-link,
-.tone-light .section-no { color: #9A5412; }
-.tone-light .label { color: #4E4A43; }
-.tone-light .text-muted { color: #57534C; }
-/* Focus stays visible on paper: ink outline instead of amber. */
-.tone-light :focus-visible,
-.tone-light .focus-ring:focus-visible { outline-color: #050505; }
