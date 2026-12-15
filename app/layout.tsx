@@ -50,7 +50,7 @@ export const metadata: Metadata = {
     template: "%s | Linc Productions",
   },
   description:
-    "Linc Productions makes brand identities, websites, films, commercials and podcasts, and runs every client project through Linc OS, our private client workspace.",
+    "Linc Productions is a strategic creative company. We work with founders, executives and brands on brand systems, content, websites and cinematic production.",
 };
 
 export default function RootLayout({
