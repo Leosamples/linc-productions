@@ -25,8 +25,9 @@ export default function AboutPage() {
       <div className="mt-12 grid gap-12 md:grid-cols-[1fr_1fr]">
         <Reveal delay={0.05}>
           <p className="max-w-copy text-lg leading-relaxed text-paper/80">
-            We plan each client&rsquo;s work in phases, make it in-house and keep it organized in Linc OS, so the next
-            phase starts where the last one ended.
+            Linc Productions is a strategic creative company. We help founders, executives and brands build a presence
+            that matches the scale of what they are building, through brand strategy, cinematic storytelling and digital
+            experiences.
           </p>
           <p className="mt-5 max-w-copy text-lg leading-relaxed text-paper/80">
             You work with the people who shoot, design and build your project, from the first call to the final files.

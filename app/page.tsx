@@ -47,15 +47,16 @@ export default function HomePage() {
           </Reveal>
 
           <Reveal delay={0.05}>
+            <p className="label mb-4">Living is not confined</p>
             <h1 className="mx-auto max-w-4xl font-heading text-[2.6rem] text-paper sm:text-6xl md:text-[length:min(4.5rem,8vh)]">
-              A studio that makes your brand look as serious as your business.
+              We Build the Presence Behind the Vision.
             </h1>
           </Reveal>
 
           <Reveal delay={0.1}>
             <p className="mx-auto mt-7 max-w-xl text-base leading-relaxed text-paper/85 md:text-lg">
-              We design brand identities and websites, shoot films and commercials, and produce podcasts. Every client
-              project runs through Linc OS, our private workspace for plans and progress.
+              Linc Productions combines brand strategy, cinematic storytelling, and digital experiences to help ambitious
+              founders and businesses bring their vision into focus.
             </p>
           </Reveal>
 
