@@ -56,6 +56,28 @@
   },
   "shots": [
     {
+      "src": "/video/portfolio/carpe-diem-promo-poster.jpg",
+      "thumb": "/video/portfolio/carpe-diem-promo-poster.jpg",
+      "video": "/video/portfolio/carpe-diem-promo.mp4",
+      "preview": "/video/portfolio/carpe-diem-promo-preview.mp4",
+      "title": "Carpe Diem",
+      "type": "Film",
+      "place": "Promo film",
+      "year": "2026",
+      "note": "A promo film shot inside a working restaurant. Handheld, low-light footage follows one person through the day: writing at a table, moving through the kitchen, and working the dining room. Graded dark and warm, in a widescreen frame."
+    },
+    {
+      "src": "/video/portfolio/vaguru-v-within-poster.jpg",
+      "thumb": "/video/portfolio/vaguru-v-within-poster.jpg",
+      "video": "/video/portfolio/vaguru-v-within.mp4",
+      "preview": "/video/portfolio/vaguru-v-within-preview.mp4",
+      "title": "V Within",
+      "type": "Commercial",
+      "place": "Product spot",
+      "year": "2026",
+      "note": "A 15-second product spot for the V Within necklace. A woman steps out of a gold elevator, crosses a marble lobby and gets into a taxi in the rain. The camera finds the pendant in close-up and ends on the Vaguru mark with a pre-order call to action."
+    },
+    {
       "src": "/video/studio/commercial-v2-poster.jpg",
       "preview": "/video/studio/commercial-v2-preview.mp4",
       "video": "/video/studio/commercial-v2.mp4",
