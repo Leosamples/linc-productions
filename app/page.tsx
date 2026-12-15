@@ -1,10 +1,6 @@
-import Image from "next/image";
 import Link from "next/link";
 import Reveal from "@/components/Reveal";
-import SunScrollBackdrop from "@/components/SunScrollBackdrop";
 import HeroPortal from "@/components/HeroPortal";
-import ShootingStars from "@/components/ShootingStars";
-import StarField from "@/components/StarField";
 
 // What we make: an editorial numbered list (title + one specific sentence).
 const MAKE = [
@@ -26,55 +22,33 @@ const STEPS = [
 export default function HomePage() {
   return (
     <>
-      {/* Backdrop for the sections below the hero (its timing starts after the hero) */}
-      <SunScrollBackdrop startAfter="hero-portal" />
-      <StarField />
-      <ShootingStars fullscreen />
-      {/* 1. Hero: scroll-driven portal to Earth, with the hero copy over it */}
+      {/* 1. Hero: scroll-driven portal to Earth, with the hero copy over it. The same
+          Earth then docks on the right as a fixed layer behind the sections below. */}
       <HeroPortal>
         <div className="container-edit relative py-6 text-center [text-shadow:0_2px_24px_rgba(0,0,0,0.55)]">
-          <Reveal>
-            <div className="hero-mark-wrap mb-10 flex justify-center">
-              <Image
-                src="/images/logo-full.png"
-                alt="Linc Productions"
-                width={714}
-                height={562}
-                priority
-                className="hero-mark h-[min(176px,20svh)] w-auto md:h-[min(302px,24vh)]"
-              />
-            </div>
-          </Reveal>
+          <h1 className="mx-auto max-w-4xl font-heading text-[2.6rem] text-paper sm:text-6xl md:text-[length:min(4.5rem,8vh)]">
+            A studio that makes your brand look as serious as your business.
+          </h1>
 
-          <Reveal delay={0.05}>
-            <h1 className="mx-auto max-w-4xl font-heading text-[2.6rem] text-paper sm:text-6xl md:text-[length:min(4.5rem,8vh)]">
-              A studio that makes your brand look as serious as your business.
-            </h1>
-          </Reveal>
+          <p className="mx-auto mt-7 max-w-xl text-base leading-relaxed text-paper/85 md:text-lg">
+            We design brand identities and websites, shoot films and commercials, and produce podcasts. Every client
+            project runs through Linc OS, our private workspace for plans and progress.
+          </p>
 
-          <Reveal delay={0.1}>
-            <p className="mx-auto mt-7 max-w-xl text-base leading-relaxed text-paper/85 md:text-lg">
-              We design brand identities and websites, shoot films and commercials, and produce podcasts. Every client
-              project runs through Linc OS, our private workspace for plans and progress.
-            </p>
-          </Reveal>
-
-          <Reveal delay={0.15}>
-            <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
-              <Link
-                href="/strategy"
-                className="focus-ring rounded-md bg-paper px-7 py-3 text-sm font-semibold text-ink transition-transform hover:-translate-y-0.5"
-              >
-                Book a strategy session
-              </Link>
-              <Link
-                href="/portfolio"
-                className="focus-ring rounded-md border border-chrome/40 px-7 py-3 text-sm text-paper transition-colors hover:border-accent hover:text-accent"
-              >
-                See our work
-              </Link>
-            </div>
-          </Reveal>
+          <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
+            <Link
+              href="/strategy"
+              className="focus-ring rounded-md bg-paper px-7 py-3 text-sm font-semibold text-ink transition-transform hover:-translate-y-0.5"
+            >
+              Book a strategy session
+            </Link>
+            <Link
+              href="/portfolio"
+              className="focus-ring rounded-md border border-chrome/40 px-7 py-3 text-sm text-paper transition-colors hover:border-accent hover:text-accent"
+            >
+              See our work
+            </Link>
+          </div>
         </div>
       </HeroPortal>
 

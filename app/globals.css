@@ -544,7 +544,8 @@ html[data-motion="paused"] *::after {
    A tall section with a sticky full-screen stage; scroll drives the sequence.
    The section is pulled up under the sticky nav (--hdr is the nav's height). */
 .hero-portal { position: relative; height: 650vh; margin-top: calc(-1 * var(--hdr, 0px)); }
-.hero-portal-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; background: #020409; }
+/* Transparent: the stars and the Earth are in the fixed .home-earth layer behind it. */
+.hero-portal-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; }
 .hero-portal-layer { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.6s ease; }
 .hero-portal[data-state="live"] .hero-portal-layer { opacity: 1; }
 /* Before the 3D is ready: the tunnel's opening colours. */
@@ -554,15 +555,9 @@ html[data-motion="paused"] *::after {
   transition: opacity 0.6s ease;
 }
 .hero-portal[data-state="live"] .hero-portal-fallback { opacity: 0; }
-/* No WebGL: a still of the hero Earth under a gradient. */
-.hero-portal[data-state="fallback"] .hero-portal-fallback {
-  background:
-    radial-gradient(ellipse at 50% 30%, rgba(26, 79, 176, 0.35), rgba(2, 4, 9, 0) 60%),
-    url("/images/hero-earth-poster.jpg") center bottom / cover no-repeat,
-    #020409;
-}
+/* No WebGL: the stage clears and the CSS sphere in .home-earth shows. */
+.hero-portal[data-state="fallback"] .hero-portal-fallback { opacity: 0; }
 .hero-portal-shade { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 52%, transparent 35%, rgba(2, 4, 9, 0.8)); }
-.hero-portal-bar { position: absolute; left: 0; right: 0; height: 0; background: #000; z-index: 3; pointer-events: none; }
 .hero-portal-copy {
   position: absolute; inset: 0; z-index: 4;
   display: flex; align-items: center; justify-content: center;
@@ -606,3 +601,18 @@ html[data-motion="paused"] *::after {
 }
 .hero-portal[data-state="fallback"] .hero-portal-logo { display: none; }
 @media (prefers-reduced-motion: reduce) { .hero-portal-sweep { display: none; } }
+
+/* ── The home page's one Earth (components/HeroPortal.tsx) ──
+   A fixed layer behind the hero and every section below it: stars, the
+   procedural WebGL Earth, and the dark overlay that keeps the sections'
+   copy readable. Sections sit on top of it. */
+.home-earth { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; background: #020409; }
+.home-earth-layer { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.6s ease; }
+.home-earth[data-state="live"] .home-earth-layer { opacity: 1; }
+.home-earth-overlay { position: absolute; inset: 0; background: linear-gradient(to top, rgba(5, 5, 5, 0.62), rgba(5, 5, 5, 0.34) 50%, rgba(5, 5, 5, 0)); }
+/* No WebGL: a CSS sphere docked on the right (no image file). */
+.home-earth-css { display: none; position: absolute; right: -8vmin; top: 50%; width: 70vmin; height: 70vmin; transform: translateY(-50%); border-radius: 50%;
+  background: radial-gradient(circle at 30% 35%, #3b7fd6 0%, #1b4f9e 28%, #0b2350 55%, #030a1a 80%);
+  box-shadow: 0 0 60px rgba(60, 140, 255, 0.35), inset -30px -20px 60px rgba(0, 0, 0, 0.6); }
+.home-earth[data-state="fallback"] .home-earth-css { display: block; }
+.home-earth[data-state="fallback"] .home-earth-overlay { opacity: 1 !important; }

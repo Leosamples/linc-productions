@@ -4,28 +4,27 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { isMotionPaused, onMotionChange } from "@/lib/motion";
 
 /**
- * Home hero background: a scroll-driven portal-to-Earth sequence, ported from
- * the approved prototype (hero-portal-reference.html).
+ * Home hero and the page's one Earth, ported from the approved full-page
+ * reference (hero-fullpage-reference.html).
  *
- * The section is tall (650vh) with a sticky full-screen stage. Scroll progress
- * 0 -> 1 (smoothed) drives everything: start inside a glowing portal tunnel,
- * rush through it (letterbox bars slide in), come out into space (twinkling
- * stars), the Earth rises from below as a rotating sphere with drifting clouds
- * and an atmosphere glow, and the portal ends small in the sky behind.
+ * The hero is a tall section (650vh) with a sticky stage. Scroll progress
+ * through it (t, 0 -> 1, smoothed) runs the portal sequence: inside a glowing
+ * tunnel, rush through, out into space, the Earth rises from below, and the
+ * portal ends small in the sky and resolves into the Linc mark.
  *
- * The hero copy (children) sits in the DOM over the effect, unchanged: visible
- * at the start, faded during the rush, back once the Earth is revealed.
+ * The Earth and the stars live in one fixed layer behind the whole page. After
+ * the hero (aft, 0 -> 1 over the rest of the page) the Earth pulls back from the
+ * horizon to a full sphere docked on the right, and keeps turning and tilting
+ * as the sections scroll over it. The planet is procedural (land, ocean,
+ * clouds, night-side city lights): no image file.
  *
- * Fallbacks:
- * - prefers-reduced-motion: no pinned scroll (CSS), one static frame of the end
- *   state (small portal, Earth below) and the copy, no animation.
- * - No WebGL: a static gradient with the hero Earth still, copy kept, no pin.
- * - "Pause motion" (site-wide toggle) freezes time-based motion, including the
- *   shooting stars; scroll still moves the camera.
- * Rendering stops off screen and in hidden tabs; contexts are released on unmount.
+ * Fallbacks: reduced motion gets no pinned scroll, no time-based animation and
+ * no smoothing (the Earth still follows the scroll position). No WebGL gets a
+ * CSS sphere on a dark gradient. Pause motion freezes everything time-based.
+ * The portal renders only while the hero is on screen; nothing renders in a
+ * hidden tab; the GPU contexts are released on unmount.
  */
 
-const EARTH_TEXTURE = "/images/hero-earth-poster.jpg";
 // The Linc mark (the two chrome shapes, no wordmark), trimmed to its edges: 480x274.
 const LOGO_MARK = "/images/hero-mark.png";
 const LOGO_RATIO = 274 / 480;
@@ -33,7 +32,7 @@ const HDR_SCRIPT = `try{var h=document.querySelector("header");if(h)document.doc
 
 const VS = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
 
-// Portal tunnel (ported from the prototype unchanged).
+// Portal tunnel (from the reference, unchanged).
 const PORTAL_FS = `precision highp float;
 uniform vec2 res;uniform float T,Z,rad,pass,flare,lum;uniform vec2 c;
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -74,38 +73,44 @@ void main(){
  gl_FragColor=vec4(clamp(col,0.,1.)*min(1.,A),A);
 }`;
 
-// Earth sphere (ported from the prototype). The only change: the texture window
-// samples the surface area of the site's hero Earth still (its lower middle,
-// inside the disc) instead of the prototype's placeholder image.
-const EARTH_FS = `precision highp float;uniform vec2 res;uniform float T,rot,top,ox;uniform sampler2D tex;
-float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n(p);p=p*2.03+7.1;a*=.5;}return v;}
-vec2 mir(vec2 q){return abs(fract(q*.5)*2.-1.);}
+// The procedural Earth from the reference (its "proc" branch, used throughout):
+// 3D-noise land and ocean with a specular glint, mountains, night-side city
+// lights, drifting clouds, a Fresnel rim and the atmosphere glow. No texture.
+const EARTH_FS = `precision highp float;uniform vec2 res;uniform float T,rot,Rs,cyv,tilt,ox;
+float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float f3(vec3 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n3(p);p=p*2.07+vec3(3.1,1.7,5.3);a*=.5;}return v;}
 void main(){
  vec2 uv=(gl_FragCoord.xy-.5*res)/(res.y*.5);
- float Rs=2.7;vec2 ce=vec2(ox,top-Rs);vec2 p=(uv-ce)/Rs;float d=length(p);
+ vec2 ce=vec2(ox,cyv);vec2 p=(uv-ce)/Rs;float d=length(p);
  vec3 col=vec3(0.);float al=0.;
- vec3 L=normalize(vec3(.55,.45,.7));
+ vec3 L=normalize(vec3(-.8,.45,.35));
  if(d<1.){
   float z=sqrt(1.-d*d);vec3 nn=vec3(p,z);
-  float tl=-.45;vec3 q=vec3(nn.x*cos(tl)-nn.y*sin(tl),nn.x*sin(tl)+nn.y*cos(tl),nn.z);
-  float lon=atan(q.x,q.z)+rot;float lat=asin(clamp(q.y,-1.,1.));
-  vec2 tu=vec2(lon*1.25,lat*1.7);
-  vec2 m=mir(tu*.5+vec2(.3,.0));
-  vec3 base=texture2D(tex,vec2(.34+m.x*.32,.72+m.y*.26)).rgb;base=pow(base,vec3(.8))*1.55;
-  vec2 cu=vec2((atan(q.x,q.z)+rot*1.5)*1.6,lat*2.2);
-  float cl=smoothstep(.55,.95,fbm(cu*4.5+vec2(0.,T*.01)))*.55;
+  float tl=tilt;vec3 q=vec3(nn.x*cos(tl)-nn.y*sin(tl),nn.x*sin(tl)+nn.y*cos(tl),nn.z);
   float diff=clamp(dot(nn,L),0.,1.);
-  vec3 night=base*(.9+.5*diff);
-  col=night+vec3(.75,.85,1.)*cl*(.12+.55*diff);
+  float cr_=cos(rot),sr_=sin(rot);vec3 qr=vec3(q.x*cr_+q.z*sr_,q.y,-q.x*sr_+q.z*cr_);
+  float lf=f3(qr*2.3);float land=smoothstep(.5,.56,lf);
+  float mtn=f3(qr*7.+2.);
+  float dayA=smoothstep(-.12,.4,dot(nn,L));
+  vec3 oceanD=mix(vec3(.03,.16,.42),vec3(.07,.36,.78),clamp(diff,0.,1.));
+  float spec=pow(clamp(dot(reflect(-L,nn),vec3(0.,0.,1.)),0.,1.),24.)*(1.-land);
+  oceanD+=vec3(.5,.7,1.)*spec*.5;
+  vec3 landD=mix(vec3(.09,.19,.08),vec3(.5,.42,.26),smoothstep(.35,.75,mtn))*(.35+diff*.9);
+  vec3 dayC=mix(oceanD,landD,land);
+  vec3 nightC=mix(vec3(.008,.025,.07),vec3(.03,.05,.07),land);
+  float city=land*smoothstep(.6,.8,f3(qr*16.))*smoothstep(.45,.72,f3(qr*4.2+3.));
+  nightC+=vec3(1.,.68,.32)*city*1.5;
+  vec3 pc=mix(nightC,dayC,dayA);
+  float cl3=smoothstep(.52,.78,f3(qr*3.4+vec3(T*.012,0.,T*.006)));
+  col=mix(pc,vec3(.92,.95,1.)*(.18+.85*dayA),cl3*.8);
   float fres=pow(1.-z,3.);col+=vec3(.2,.5,1.)*fres*.9;
   col*=.85+.25*smoothstep(0.,1.,z);
   al=smoothstep(1.,.994,d);
  }
- float glow=exp(-(d-1.)*22.)*(d>=1.?1.:0.);
+ float glow=d>=1.?exp(-(d-1.)*22.):0.;
  float ang=smoothstep(-.4,.9,dot(normalize(p+1e-4),normalize(L.xy)));
- col+=vec3(.2,.5,1.)*glow*(.45+.9*ang)+vec3(.5,.8,1.)*exp(-(d-1.)*90.)*(d>=1.?1.:0.)*.5*ang;
+ col+=vec3(.2,.5,1.)*glow*(.45+.9*ang)+vec3(.5,.8,1.)*(d>=1.?exp(-(d-1.)*90.):0.)*.5*ang;
  al=max(al,clamp(max(col.r,max(col.g,col.b)),0.,1.));
  col=clamp(col,0.,1.);
  gl_FragColor=vec4(col*min(1.,al),al);
@@ -142,37 +147,41 @@ function makeProgram(gl: WebGLRenderingContext, fs: string, names: string[]): Pr
   return { gl, u };
 }
 
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 const sm = (a: number, b: number, x: number) => {
-  x = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  x = clamp01((x - a) / (b - a));
   return x * x * (3 - 2 * x);
 };
 
 export default function HeroPortal({ children }: { children: ReactNode }) {
   const sectionRef = useRef<HTMLElement>(null);
+  const layerRef = useRef<HTMLDivElement>(null);
   const starsRef = useRef<HTMLCanvasElement>(null);
   const earthRef = useRef<HTMLCanvasElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const shadeRef = useRef<HTMLDivElement>(null);
   const portalRef = useRef<HTMLCanvasElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const logoRef = useRef<HTMLDivElement>(null);
   const logoImgRef = useRef<HTMLImageElement>(null);
   const sweepRef = useRef<HTMLDivElement>(null);
-  const barTop = useRef<HTMLDivElement>(null);
-  const barBottom = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const section = sectionRef.current!;
+    const layer = layerRef.current!;
     const sc = starsRef.current!;
     const ec = earthRef.current!;
     const pc = portalRef.current!;
     const text = textRef.current!;
+    const overlay = overlayRef.current!;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const phone = window.matchMedia("(max-width: 767px)").matches;
     let paused = isMotionPaused();
     let disposed = false;
     let raf = 0;
-    let visible = true;
-    let mx = 0, my = 0, t = 0, tt = 0, T = 0, last = performance.now();
-    let portal: Prog | null = null, earth: Prog | null = null, earthReady = false;
+    let heroVisible = true;
+    let mx = 0, my = 0, t = 0, aft = 0, T = reduce ? 3 : 0, last = performance.now();
+    let portal: Prog | null = null, earth: Prog | null = null;
     const sx = sc.getContext("2d");
 
     // The nav's height (the section sits under it) and a fit factor so the
@@ -191,12 +200,11 @@ export default function HeroPortal({ children }: { children: ReactNode }) {
     measure();
 
     const fail = () => {
-      // No WebGL: static gradient + Earth still (CSS), copy visible, no pin.
+      // No WebGL: dark gradient with a CSS sphere (globals.css), copy visible, no pin.
       section.dataset.state = "fallback";
+      layer.dataset.state = "fallback";
       text.style.opacity = "";
       text.style.pointerEvents = "";
-      if (barTop.current) barTop.current.style.height = "0";
-      if (barBottom.current) barBottom.current.style.height = "0";
       measure();
     };
 
@@ -216,48 +224,58 @@ export default function HeroPortal({ children }: { children: ReactNode }) {
       sc.width = w; sc.height = h;
       if (portal) portal.gl.viewport(0, 0, pc.width, pc.height);
       if (earth) earth.gl.viewport(0, 0, ec.width, ec.height);
-      draw(true);
+      needs = true;
     };
 
-    const progress = () => {
+    // t: progress through the hero. aft: progress through the rest of the page.
+    const heroProgress = () => {
       if (reduce) return 1;
       const r = section.getBoundingClientRect();
       const span = section.offsetHeight - window.innerHeight;
-      return span > 0 ? Math.min(1, Math.max(0, -r.top / span)) : 1;
+      return span > 0 ? clamp01(-r.top / span) : 1;
+    };
+    const afterProgress = () => {
+      const heroEnd = section.offsetTop + section.offsetHeight - window.innerHeight;
+      const end = document.documentElement.scrollHeight - window.innerHeight;
+      return end > heroEnd ? clamp01((window.scrollY - heroEnd) / (end - heroEnd)) : 0;
     };
 
-    const draw = (force = false) => {
-      if (!portal || disposed) return;
-      const W = sc.width, H = sc.height;
-      const pass = sm(0.46, 0.82, t);
-      const radEnd = W < H ? 0.06 : 0.115;
-      const rad = Math.exp(Math.log(5.2) + (Math.log(radEnd) - Math.log(5.2)) * sm(0.02, 0.86, t));
-      // The prototype ends with the portal at top centre; here the hero logo sits
-      // there, so the portal drifts a little right as it shrinks to stay in view.
-      // Portrait screens: the copy fills the middle, so the portal (and the mark
-      // it becomes) ends small in the top-right gap beside the copy's logo.
+    const draw = () => {
+      if (disposed || !earth) return;
+      const W = sc.width, H = sc.height, aspect = W / Math.max(1, H);
       const portrait = W < H;
+      const pass = sm(0.46, 0.82, t);
+      const pull = sm(0, 0.2, aft);
+
+      // The portal: centred (as in the reference) on landscape screens; on
+      // portrait screens it ends small in the top-right gap above the copy.
       const lw = portrait ? Math.min(H, W) * 0.2 : H * 0.2;
-      let endX = Math.min(0.9, (W / Math.max(1, H)) * 0.75), endY = 0.66;
+      let endX = 0, endY = 0.66;
       if (portrait) {
         endX = (W - lw / 2 - 14 - W / 2) / (H / 2);
         endY = 1 - (hdr + 12 + (lw * LOGO_RATIO) / 2) / (H / 2);
       }
       const cx = mx * 0.05 + pass * endX, cy = endY * pass - my * 0.035;
-      const g = portal.gl, U = portal.u;
-      g.clearColor(0, 0, 0, 0);
-      g.clear(g.COLOR_BUFFER_BIT);
-      g.uniform2f(U.res, pc.width, pc.height);
-      g.uniform1f(U.T, T);
-      g.uniform1f(U.Z, t * 20 + T * 0.7);
-      g.uniform1f(U.rad, rad);
-      g.uniform1f(U.pass, pass);
-      g.uniform1f(U.flare, sm(0.3, 0.7, t));
-      g.uniform2f(U.c, cx, cy);
-      g.uniform1f(U.lum, 0.5 + 0.5 * sm(0.2, 0.55, t));
-      g.drawArrays(g.TRIANGLES, 0, 3);
+      const la = sm(0.9, 1, t);
+      if (portal && heroVisible) {
+        const radEnd = portrait ? 0.06 : 0.115;
+        const rad = Math.exp(Math.log(5.2) + (Math.log(radEnd) - Math.log(5.2)) * sm(0.02, 0.86, t));
+        const g = portal.gl, U = portal.u;
+        g.clearColor(0, 0, 0, 0);
+        g.clear(g.COLOR_BUFFER_BIT);
+        g.uniform2f(U.res, pc.width, pc.height);
+        g.uniform1f(U.T, T);
+        g.uniform1f(U.Z, t * 20 + T * 0.7);
+        g.uniform1f(U.rad, rad);
+        g.uniform1f(U.pass, pass);
+        g.uniform1f(U.flare, sm(0.3, 0.7, t));
+        g.uniform2f(U.c, cx, cy);
+        g.uniform1f(U.lum, 0.5 + 0.5 * sm(0.2, 0.55, t));
+        g.drawArrays(g.TRIANGLES, 0, 3);
+        pc.style.opacity = String(1 - 0.9 * la);
+      }
 
-      // Stars and shooting stars.
+      // Stars and shooting stars: from the moment the hero opens into space, all the way down.
       if (sx) {
         const sa = sm(0.4, 0.6, t);
         sx.clearRect(0, 0, W, H);
@@ -289,27 +307,34 @@ export default function HeroPortal({ children }: { children: ReactNode }) {
         }
       }
 
-      // Earth rises from below.
-      if (earth && earthReady) {
-        const up = sm(0.5, 0.93, t);
-        const e = earth.gl, EU = earth.u;
-        e.clearColor(0, 0, 0, 0);
-        e.clear(e.COLOR_BUFFER_BIT);
-        e.uniform2f(EU.res, ec.width, ec.height);
-        e.uniform1f(EU.T, T);
-        e.uniform1f(EU.rot, T * 0.035 + t * 0.5);
-        e.uniform1f(EU.top, -2.9 + up * 2.95);
-        e.uniform1f(EU.ox, 0.35 - mx * 0.04);
-        e.uniform1i(EU.tex, 0);
-        e.drawArrays(e.TRIANGLES, 0, 3);
-      }
+      // The Earth: rises from below in the hero, then pulls back to a sphere
+      // docked on the right and turns as the sections scroll over it.
+      const up = sm(0.5, 0.93, t);
+      const secI = Math.max(0, Math.min(3, ((aft - 0.2) / 0.8) * 3));
+      // Docked size and place: the reference's values, kept on screen on narrow viewports.
+      const dockR = Math.min(0.95, aspect * 0.78), dockX = Math.min(0.8, aspect - dockR * 0.55), dockY = portrait ? -0.25 : -0.02;
+      const Rs = 2.7 + (dockR - 2.7) * pull;
+      const ox = 0.35 + (dockX - 0.35) * pull + Math.sin(secI * 1.3) * 0.04 - mx * 0.04;
+      const cyv = (-2.9 + up * 2.95 - 2.7) * (1 - pull) + dockY * pull;
+      const e = earth.gl, EU = earth.u;
+      e.clearColor(0, 0, 0, 0);
+      e.clear(e.COLOR_BUFFER_BIT);
+      e.uniform2f(EU.res, ec.width, ec.height);
+      e.uniform1f(EU.T, T);
+      e.uniform1f(EU.rot, T * 0.035 + t * 0.5 + secI * 0.9);
+      e.uniform1f(EU.Rs, Rs);
+      e.uniform1f(EU.cyv, cyv);
+      e.uniform1f(EU.tilt, -0.45 + secI * 0.14);
+      e.uniform1f(EU.ox, ox);
+      e.drawArrays(e.TRIANGLES, 0, 3);
+      // The same dark overlay the sections had before, once the hero is behind us.
+      overlay.style.opacity = String(sm(0, 0.06, aft));
+      // The hero's edge vignette lives here too, so there is no seam when the hero scrolls away.
+      if (shadeRef.current) shadeRef.current.style.opacity = String(1 - pull);
 
-      // End of the scroll: the portal fades and the Linc mark resolves in its
-      // place (blur to sharp, soft blue glow), with a light sweep every few seconds.
-      const la = sm(0.9, 1, t);
-      pc.style.opacity = String(1 - 0.9 * la);
+      // The portal resolves into the Linc mark (blur to sharp, soft blue glow, light sweep).
       const logo = logoRef.current, img = logoImgRef.current;
-      if (logo && img) {
+      if (logo && img && heroVisible) {
         if (!img.getAttribute("src") && (t > 0.6 || reduce)) {
           img.src = LOGO_MARK;
           logo.classList.add("is-loaded");
@@ -323,23 +348,20 @@ export default function HeroPortal({ children }: { children: ReactNode }) {
       }
 
       // Copy: visible at the start, gone during the rush, back over the Earth.
-      if (!reduce) {
+      if (!reduce && heroVisible) {
         const o1 = Math.max(0, 1 - t * 10), o2 = sm(0.84, 0.98, t);
         const o = t < 0.5 ? o1 : o2;
         text.style.opacity = String(o);
         text.style.transform = t < 0.5 ? `scale(${fit * (1 + t * 0.4)})` : `translateY(${(1 - o2) * 20}px) scale(${fit})`;
         text.style.pointerEvents = o > 0.05 ? "" : "none";
-        const lb = sm(0.4, 0.9, t) * 7;
-        if (barTop.current) barTop.current.style.height = lb + "vh";
-        if (barBottom.current) barBottom.current.style.height = lb + "vh";
       }
-      void force;
     };
 
-    let lastDrawn = -1;
+    let needs = true;
+    let lastKey = "";
     const loop = (now: number) => {
       raf = 0;
-      if (disposed || !visible || document.hidden) return;
+      if (disposed || document.hidden) return;
       raf = requestAnimationFrame(loop);
       // rAF time can precede the restart stamp, so never let a step go negative.
       const raw = Math.max(0, (now - last) / 1000);
@@ -347,25 +369,28 @@ export default function HeroPortal({ children }: { children: ReactNode }) {
       last = now;
       const still = paused || reduce;
       if (!still) T += dt;
-      tt = progress();
-      // The prototype's 0.07 per frame at 60 fps, in real time so slow devices keep up.
-      t += (tt - t) * (1 - Math.exp(-Math.min(0.25, raw) * 4.3));
+      // The reference's 0.07 per frame at 60 fps, in real time so slow devices keep up.
+      const k = reduce ? 1 : 1 - Math.exp(-Math.min(0.25, raw) * 4.3);
+      const tt = heroProgress(), at = afterProgress();
+      t += (tt - t) * k;
+      aft += (at - aft) * k;
       if (Math.abs(tt - t) < 0.0004) t = tt;
+      if (Math.abs(at - aft) < 0.0004) aft = at;
       if (!still && t > 0.5 && T > nextSh) {
         SH.push({ x: sc.width * (0.45 + Math.random() * 0.5), y: sc.height * (0.02 + Math.random() * 0.25), life: 0, v: sc.width * (0.9 + Math.random() * 0.5) });
         nextSh = T + 3.5 + Math.random() * 5;
       }
       if (!still) for (const q of SH) q.life += dt;
-      // Paused and settled: nothing changes, so skip the redraw.
-      if (still && !SH.length && t === lastDrawn && !needs) return;
+      // Paused (or reduced) and settled: nothing changes, so skip the redraw.
+      const key = t.toFixed(4) + "|" + aft.toFixed(4) + "|" + mx.toFixed(3) + "|" + my.toFixed(3);
+      if (still && !SH.length && key === lastKey && !needs) return;
       needs = false;
-      lastDrawn = t;
+      lastKey = key;
       draw();
     };
-    let needs = true;
     const kick = () => {
       needs = true;
-      if (!raf && visible && !document.hidden && !disposed) { last = performance.now(); raf = requestAnimationFrame(loop); }
+      if (!raf && !document.hidden && !disposed) { last = performance.now(); raf = requestAnimationFrame(loop); }
     };
 
     const onPointer = (e: PointerEvent) => {
@@ -376,12 +401,13 @@ export default function HeroPortal({ children }: { children: ReactNode }) {
     };
     const offMotion = onMotionChange((v) => { paused = v; kick(); });
     const onVis = () => kick();
+    // The portal, the mark and the copy only exist in the hero: skip them off screen.
     const io = new IntersectionObserver((entries) => {
-      visible = entries[0]?.isIntersecting ?? true;
-      if (visible) kick();
+      heroVisible = entries[0]?.isIntersecting ?? true;
+      kick();
     });
 
-    // Start the GPU work after first paint so the copy and logo come first.
+    // Start the GPU work after first paint so the copy comes first.
     const start = () => {
       if (disposed) return;
       try {
@@ -390,31 +416,17 @@ export default function HeroPortal({ children }: { children: ReactNode }) {
         const eg = ec.getContext("webgl", opts);
         if (!pg || !eg) throw new Error("no webgl");
         portal = makeProgram(pg, PORTAL_FS, ["res", "T", "Z", "rad", "pass", "flare", "c", "lum"]);
-        earth = makeProgram(eg, EARTH_FS, ["res", "T", "rot", "top", "ox", "tex"]);
+        earth = makeProgram(eg, EARTH_FS, ["res", "T", "rot", "Rs", "cyv", "tilt", "ox"]);
       } catch {
         portal = earth = null;
         fail();
         return;
       }
-      const tex = earth.gl.createTexture();
-      const im = new Image();
-      im.onload = () => {
-        if (disposed || !earth) return;
-        const e = earth.gl;
-        e.bindTexture(e.TEXTURE_2D, tex);
-        e.texImage2D(e.TEXTURE_2D, 0, e.RGB, e.RGB, e.UNSIGNED_BYTE, im);
-        e.texParameteri(e.TEXTURE_2D, e.TEXTURE_MIN_FILTER, e.LINEAR);
-        e.texParameteri(e.TEXTURE_2D, e.TEXTURE_MAG_FILTER, e.LINEAR);
-        e.texParameteri(e.TEXTURE_2D, e.TEXTURE_WRAP_S, e.CLAMP_TO_EDGE);
-        e.texParameteri(e.TEXTURE_2D, e.TEXTURE_WRAP_T, e.CLAMP_TO_EDGE);
-        earthReady = true;
-        kick();
-      };
-      im.src = EARTH_TEXTURE;
-      T = reduce ? 3 : 0;
-      t = tt = progress();
+      t = heroProgress();
+      aft = afterProgress();
       resize();
       section.dataset.state = "live";
+      layer.dataset.state = "live";
       window.addEventListener("resize", resize);
       window.addEventListener("pointermove", onPointer, { passive: true });
       window.addEventListener("scroll", kick, { passive: true });
@@ -448,28 +460,34 @@ export default function HeroPortal({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <section ref={sectionRef} id="hero-portal" className="hero-portal" data-state="init">
-      {/* Sets the nav height before first paint so the stage starts under the nav with no shift. */}
-      <script dangerouslySetInnerHTML={{ __html: HDR_SCRIPT }} />
-      <div className="hero-portal-stage">
-        {/* Shown until the 3D is ready, and kept if WebGL isn't available. */}
-        <div aria-hidden className="hero-portal-fallback" />
-        <canvas ref={starsRef} aria-hidden className="hero-portal-layer" />
-        <canvas ref={earthRef} aria-hidden className="hero-portal-layer" />
-        <canvas ref={portalRef} aria-hidden className="hero-portal-layer" />
-        <div aria-hidden className="hero-portal-shade" />
-        {/* The Linc mark the portal resolves into. Decorative: the nav logo carries the name. */}
-        <div ref={logoRef} aria-hidden className="hero-portal-logo">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img ref={logoImgRef} alt="" width={480} height={274} decoding="async" />
-          <div ref={sweepRef} className="hero-portal-sweep" />
-        </div>
-        <div ref={barTop} aria-hidden className="hero-portal-bar top-0" />
-        <div ref={barBottom} aria-hidden className="hero-portal-bar bottom-0" />
-        <div ref={textRef} className="hero-portal-copy">
-          {children}
-        </div>
+    <>
+      {/* The page's one Earth and its stars: a fixed layer behind everything on the home page. */}
+      <div ref={layerRef} aria-hidden className="home-earth" data-state="init">
+        <canvas ref={starsRef} className="home-earth-layer" />
+        <canvas ref={earthRef} className="home-earth-layer" />
+        <div ref={shadeRef} className="hero-portal-shade" />
+        <div className="home-earth-css" />
+        {/* Keeps the sections' copy readable (the same overlay the page used before). */}
+        <div ref={overlayRef} className="home-earth-overlay" style={{ opacity: 0 }} />
       </div>
-    </section>
+      <section ref={sectionRef} id="hero-portal" className="hero-portal" data-state="init">
+        {/* Sets the nav height before first paint so the stage starts under the nav with no shift. */}
+        <script dangerouslySetInnerHTML={{ __html: HDR_SCRIPT }} />
+        <div className="hero-portal-stage">
+          {/* Shown until the 3D is ready. */}
+          <div aria-hidden className="hero-portal-fallback" />
+          <canvas ref={portalRef} aria-hidden className="hero-portal-layer" />
+          {/* The Linc mark the portal resolves into. Decorative: the nav logo carries the name. */}
+          <div ref={logoRef} aria-hidden className="hero-portal-logo">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img ref={logoImgRef} alt="" width={480} height={274} decoding="async" />
+            <div ref={sweepRef} className="hero-portal-sweep" />
+          </div>
+          <div ref={textRef} className="hero-portal-copy">
+            {children}
+          </div>
+        </div>
+      </section>
+    </>
   );
 }

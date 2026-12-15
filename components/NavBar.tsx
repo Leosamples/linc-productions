@@ -16,15 +16,47 @@ const LINKS = [
 export default function NavBar() {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  // Home page only: the bar is transparent over the hero (a soft top gradient
+  // keeps the links readable), then a light dark blur once the hero is behind.
+  const home = pathname === "/";
+  const [overHero, setOverHero] = useState(home);
 
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
 
+  useEffect(() => {
+    if (!home) {
+      setOverHero(false);
+      return;
+    }
+    const update = () => {
+      const hero = document.getElementById("hero-portal");
+      // Over the hero while its stage fills the screen; blurred as soon as it starts to leave.
+      setOverHero(!!hero && hero.getBoundingClientRect().bottom > window.innerHeight - 4);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [home]);
+
+  const bar = !home
+    ? "border-white/10 bg-black/60 shadow-[0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-xl"
+    : overHero
+      ? "border-transparent bg-transparent shadow-none"
+      : "border-white/10 bg-black/40 shadow-[0_8px_30px_rgba(0,0,0,0.3)] backdrop-blur-md";
+
   return (
     <header className="sticky top-4 z-50 px-4">
+      {home && overHero && (
+        <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-36 bg-gradient-to-b from-[rgba(2,4,9,0.7)] via-[rgba(2,4,9,0.35)] to-transparent" />
+      )}
       <div className="container-edit">
-        <div className="flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-black/60 px-5 py-3 shadow-[0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-xl">
+        <div className={`flex items-center justify-between gap-4 rounded-xl border px-5 py-3 transition-[background-color,border-color,box-shadow] duration-300 ${bar}`}>
           <Link href="/" className="flex items-center gap-3 focus-ring rounded-sm">
             <Image src="/images/logo-mark.png" alt="" width={680} height={390} priority className="h-8 w-auto md:h-10" />
             <span className="font-logo text-sm tracking-[0.08em] text-paper">
