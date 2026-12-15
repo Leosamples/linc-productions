@@ -578,6 +578,11 @@ html[data-motion="paused"] *::after {
 .hero-portal-copy > * { position: relative; }
 /* Keyboard focus inside the copy always shows it, even mid-sequence. */
 .hero-portal-copy:focus-within { opacity: 1 !important; pointer-events: auto !important; }
+/* ...and over the bright tunnel it needs a deeper wash to stay readable. */
+.hero-portal-copy:focus-within::before {
+  width: min(1300px, 130vw); height: min(900px, 110vh);
+  background: radial-gradient(closest-side, rgba(2, 4, 9, 0.9), rgba(2, 4, 9, 0.78) 60%, rgba(2, 4, 9, 0));
+}
 /* Reduced motion and no-WebGL: no pinned scroll, one static frame. */
 .hero-portal[data-state="fallback"] { height: auto; }
 .hero-portal[data-state="fallback"] .hero-portal-stage { position: relative; height: 100svh; min-height: 40rem; }
@@ -585,3 +590,19 @@ html[data-motion="paused"] *::after {
   .hero-portal { height: auto; }
   .hero-portal-stage { position: relative; height: 100svh; min-height: 40rem; }
 }
+/* The Linc mark at the end of the hero sequence, with a masked light sweep. */
+.hero-portal-logo { position: absolute; left: 0; top: 0; z-index: 3; width: 0; opacity: 0; pointer-events: none; transform-origin: 50% 50%; }
+.hero-portal-logo img { display: block; width: 100%; height: auto; }
+.hero-portal-sweep {
+  position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; opacity: 0;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.95) 50%, transparent 65%);
+  background-size: 300% 100%; background-position: 150% 0;
+}
+/* The mask (and so the image) only loads once the mark is about to appear. */
+.hero-portal-logo.is-loaded .hero-portal-sweep {
+  opacity: 1;
+  -webkit-mask: url("/images/hero-mark.png") center / 100% 100% no-repeat;
+  mask: url("/images/hero-mark.png") center / 100% 100% no-repeat;
+}
+.hero-portal[data-state="fallback"] .hero-portal-logo { display: none; }
+@media (prefers-reduced-motion: reduce) { .hero-portal-sweep { display: none; } }

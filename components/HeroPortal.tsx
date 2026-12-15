@@ -26,6 +26,9 @@ import { isMotionPaused, onMotionChange } from "@/lib/motion";
  */
 
 const EARTH_TEXTURE = "/images/hero-earth-poster.jpg";
+// The Linc mark (the two chrome shapes, no wordmark), trimmed to its edges: 480x274.
+const LOGO_MARK = "/images/hero-mark.png";
+const LOGO_RATIO = 274 / 480;
 const HDR_SCRIPT = `try{var h=document.querySelector("header");if(h)document.documentElement.style.setProperty("--hdr",h.offsetHeight+"px")}catch(e){}`;
 
 const VS = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
@@ -150,6 +153,9 @@ export default function HeroPortal({ children }: { children: ReactNode }) {
   const earthRef = useRef<HTMLCanvasElement>(null);
   const portalRef = useRef<HTMLCanvasElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
+  const logoRef = useRef<HTMLDivElement>(null);
+  const logoImgRef = useRef<HTMLImageElement>(null);
+  const sweepRef = useRef<HTMLDivElement>(null);
   const barTop = useRef<HTMLDivElement>(null);
   const barBottom = useRef<HTMLDivElement>(null);
 
@@ -172,9 +178,10 @@ export default function HeroPortal({ children }: { children: ReactNode }) {
     // The nav's height (the section sits under it) and a fit factor so the
     // copy never overflows the pinned screen on short viewports.
     let fit = 1;
+    let hdr = 0;
     const measure = () => {
       const header = document.querySelector("header");
-      const hdr = header ? header.offsetHeight : 0;
+      hdr = header ? header.offsetHeight : 0;
       document.documentElement.style.setProperty("--hdr", hdr + "px");
       const inner = text.firstElementChild as HTMLElement | null;
       const avail = section.querySelector<HTMLElement>(".hero-portal-stage")!.clientHeight - hdr - 8;
@@ -223,11 +230,20 @@ export default function HeroPortal({ children }: { children: ReactNode }) {
       if (!portal || disposed) return;
       const W = sc.width, H = sc.height;
       const pass = sm(0.46, 0.82, t);
-      const rad = Math.exp(Math.log(5.2) + (Math.log(0.115) - Math.log(5.2)) * sm(0.02, 0.86, t));
+      const radEnd = W < H ? 0.06 : 0.115;
+      const rad = Math.exp(Math.log(5.2) + (Math.log(radEnd) - Math.log(5.2)) * sm(0.02, 0.86, t));
       // The prototype ends with the portal at top centre; here the hero logo sits
       // there, so the portal drifts a little right as it shrinks to stay in view.
-      const aspect = pc.width / Math.max(1, pc.height);
-      const cx = mx * 0.05 + pass * Math.min(0.9, aspect * 0.75), cy = 0.66 * pass - my * 0.035;
+      // Portrait screens: the copy fills the middle, so the portal (and the mark
+      // it becomes) ends small in the top-right gap beside the copy's logo.
+      const portrait = W < H;
+      const lw = portrait ? Math.min(H, W) * 0.2 : H * 0.2;
+      let endX = Math.min(0.9, (W / Math.max(1, H)) * 0.75), endY = 0.66;
+      if (portrait) {
+        endX = (W - lw / 2 - 14 - W / 2) / (H / 2);
+        endY = 1 - (hdr + 12 + (lw * LOGO_RATIO) / 2) / (H / 2);
+      }
+      const cx = mx * 0.05 + pass * endX, cy = endY * pass - my * 0.035;
       const g = portal.gl, U = portal.u;
       g.clearColor(0, 0, 0, 0);
       g.clear(g.COLOR_BUFFER_BIT);
@@ -288,6 +304,24 @@ export default function HeroPortal({ children }: { children: ReactNode }) {
         e.drawArrays(e.TRIANGLES, 0, 3);
       }
 
+      // End of the scroll: the portal fades and the Linc mark resolves in its
+      // place (blur to sharp, soft blue glow), with a light sweep every few seconds.
+      const la = sm(0.9, 1, t);
+      pc.style.opacity = String(1 - 0.9 * la);
+      const logo = logoRef.current, img = logoImgRef.current;
+      if (logo && img) {
+        if (!img.getAttribute("src") && (t > 0.6 || reduce)) {
+          img.src = LOGO_MARK;
+          logo.classList.add("is-loaded");
+        }
+        const lx = W / 2 + cx * (H / 2), ly = (H / 2) * (1 - cy);
+        logo.style.width = lw + "px";
+        logo.style.opacity = String(la);
+        logo.style.filter = `blur(${(1 - la) * 6}px) drop-shadow(0 0 ${6 + la * 18}px rgba(120,180,255,${0.5 * la}))`;
+        logo.style.transform = `translate(${lx - lw / 2}px,${ly - (lw * LOGO_RATIO) / 2}px) scale(${0.75 + 0.25 * la})`;
+        if (sweepRef.current) sweepRef.current.style.backgroundPosition = `${150 - ((T * 0.25) % 1.6) * 150}% 0`;
+      }
+
       // Copy: visible at the start, gone during the rush, back over the Earth.
       if (!reduce) {
         const o1 = Math.max(0, 1 - t * 10), o2 = sm(0.84, 0.98, t);
@@ -307,12 +341,15 @@ export default function HeroPortal({ children }: { children: ReactNode }) {
       raf = 0;
       if (disposed || !visible || document.hidden) return;
       raf = requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (now - last) / 1000);
+      // rAF time can precede the restart stamp, so never let a step go negative.
+      const raw = Math.max(0, (now - last) / 1000);
+      const dt = Math.min(0.05, raw);
       last = now;
       const still = paused || reduce;
       if (!still) T += dt;
       tt = progress();
-      t += (tt - t) * (1 - Math.exp(-dt * 4.3)); // the prototype's 0.07 per frame at 60 fps
+      // The prototype's 0.07 per frame at 60 fps, in real time so slow devices keep up.
+      t += (tt - t) * (1 - Math.exp(-Math.min(0.25, raw) * 4.3));
       if (Math.abs(tt - t) < 0.0004) t = tt;
       if (!still && t > 0.5 && T > nextSh) {
         SH.push({ x: sc.width * (0.45 + Math.random() * 0.5), y: sc.height * (0.02 + Math.random() * 0.25), life: 0, v: sc.width * (0.9 + Math.random() * 0.5) });
@@ -421,6 +458,12 @@ export default function HeroPortal({ children }: { children: ReactNode }) {
         <canvas ref={earthRef} aria-hidden className="hero-portal-layer" />
         <canvas ref={portalRef} aria-hidden className="hero-portal-layer" />
         <div aria-hidden className="hero-portal-shade" />
+        {/* The Linc mark the portal resolves into. Decorative: the nav logo carries the name. */}
+        <div ref={logoRef} aria-hidden className="hero-portal-logo">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img ref={logoImgRef} alt="" width={480} height={274} decoding="async" />
+          <div ref={sweepRef} className="hero-portal-sweep" />
+        </div>
         <div ref={barTop} aria-hidden className="hero-portal-bar top-0" />
         <div ref={barBottom} aria-hidden className="hero-portal-bar bottom-0" />
         <div ref={textRef} className="hero-portal-copy">
