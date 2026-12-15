@@ -112,6 +112,9 @@ export async function POST(request: Request) {
   return NextResponse.json({ ok: true }, { headers: NO_STORE });
 }
 
+// Project types for /portfolio: it groups its flight path by these, in this order.
+const SHOT_TYPES = ["Commercial", "Podcast", "Documentary", "Film", "Photo"];
+
 function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
@@ -126,6 +129,8 @@ function validateManifest(body: unknown): string | null {
   if (!isObject(body.site)) return "site must be an object.";
   if (!isObject(body.intro)) return "intro must be an object.";
   if (!Array.isArray(body.shots)) return "shots must be an array.";
+  // Set by the editor on its first save: the bundled seed projects are now part of this list.
+  if (body.seedsMerged !== undefined && typeof body.seedsMerged !== "boolean") return "seedsMerged must be true or false.";
 
   if (body.intro.video !== undefined && !isSafeUrl(body.intro.video)) return "intro.video must be a path or https URL.";
   if (body.intro.playbackRate !== undefined && typeof body.intro.playbackRate !== "number") return "intro.playbackRate must be a number.";
@@ -151,15 +156,18 @@ function validateManifest(body: unknown): string | null {
     for (const key of ["thumb", "title", "place", "note"] as const) {
       if (shot[key] !== undefined && typeof shot[key] !== "string") return `shots[${i}].${key} must be a string.`;
     }
-    for (const key of ["thumb", "video", "preview"] as const) {
+    for (const key of ["thumb", "video", "preview", "captions"] as const) {
       if (shot[key] !== undefined && !isSafeUrl(shot[key])) return `shots[${i}].${key} must be a path or https URL.`;
     }
     for (const key of ["client", "year"] as const) {
       if (shot[key] !== undefined && typeof shot[key] !== "string") return `shots[${i}].${key} must be a string.`;
     }
     if (shot.tall !== undefined && typeof shot.tall !== "boolean") return `shots[${i}].tall must be true or false.`;
-    // place = category, note = description. For a video, src is its poster still.
-    const allowed = new Set(["src", "thumb", "video", "preview", "title", "client", "place", "year", "note", "tall"]);
+    if (shot.hideClient !== undefined && typeof shot.hideClient !== "boolean") return `shots[${i}].hideClient must be true or false.`;
+    if (shot.type !== undefined && !SHOT_TYPES.includes(shot.type as string)) return `shots[${i}].type must be one of ${SHOT_TYPES.join(", ")}.`;
+    // place = subtitle, note = description, type = project type, captions = a .vtt URL.
+    // For a video, src is its poster still. hideClient: the client is never shown.
+    const allowed = new Set(["src", "thumb", "video", "preview", "title", "client", "place", "year", "note", "tall", "type", "hideClient", "captions"]);
     const extra = Object.keys(shot).find((k) => !allowed.has(k));
     if (extra) return `shots[${i}] has an unknown field "${extra}".`;
   }
