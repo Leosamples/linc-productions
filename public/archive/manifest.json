@@ -56,6 +56,18 @@
   },
   "shots": [
     {
+      "src": "/video/portfolio/source-code-to-focus-promo-poster.jpg",
+      "thumb": "/video/portfolio/source-code-to-focus-promo-poster.jpg",
+      "video": "/video/portfolio/source-code-to-focus-promo.mp4",
+      "preview": "/video/portfolio/source-code-to-focus-promo-preview.mp4",
+      "title": "The Source Code to Focus",
+      "type": "Commercial",
+      "place": "Book promo",
+      "year": "2026",
+      "client": "",
+      "note": "A promo for The Source Code to Focus, the debut book by Francisco Nunez. Shot at night: a man steps out of the house with earbuds in, runs through an empty neighborhood, and pushes through push-ups and conditioning under harsh light. Handheld, graded dark, with red and cool practical light."
+    },
+    {
       "src": "/video/portfolio/roofing-spot-poster.jpg",
       "thumb": "/video/portfolio/roofing-spot-poster.jpg",
       "video": "/video/portfolio/roofing-spot.mp4",
