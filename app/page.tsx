@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import Reveal from "@/components/Reveal";
 import SunScrollBackdrop from "@/components/SunScrollBackdrop";
+import HeroPortal from "@/components/HeroPortal";
 import ShootingStars from "@/components/ShootingStars";
 import StarField from "@/components/StarField";
 
@@ -25,14 +26,13 @@ const STEPS = [
 export default function HomePage() {
   return (
     <>
-      {/* 1. Full-bleed backdrop with text over it */}
-      <SunScrollBackdrop />
+      {/* Backdrop for the sections below the hero (its timing starts after the hero) */}
+      <SunScrollBackdrop startAfter="hero-portal" />
       <StarField />
       <ShootingStars fullscreen />
-      <section className="relative flex min-h-[92vh] flex-col justify-center overflow-hidden">
-        {/* Soft scrim so the hero copy keeps its contrast over the bright Earth glow */}
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[62%] bg-[radial-gradient(ellipse_55%_60%_at_50%_45%,rgba(5,5,5,0.62),rgba(5,5,5,0)_72%)]" />
-        <div className="container-edit relative py-24 text-center [text-shadow:0_2px_24px_rgba(0,0,0,0.55)]">
+      {/* 1. Hero: scroll-driven portal to Earth, with the hero copy over it */}
+      <HeroPortal>
+        <div className="container-edit relative py-6 text-center [text-shadow:0_2px_24px_rgba(0,0,0,0.55)]">
           <Reveal>
             <div className="hero-mark-wrap mb-10 flex justify-center">
               <Image
@@ -41,13 +41,13 @@ export default function HomePage() {
                 width={714}
                 height={562}
                 priority
-                className="hero-mark h-auto w-56 md:w-96"
+                className="hero-mark h-[min(176px,20svh)] w-auto md:h-[min(302px,24vh)]"
               />
             </div>
           </Reveal>
 
           <Reveal delay={0.05}>
-            <h1 className="mx-auto max-w-4xl font-heading text-[2.6rem] text-paper sm:text-6xl md:text-7xl">
+            <h1 className="mx-auto max-w-4xl font-heading text-[2.6rem] text-paper sm:text-6xl md:text-[length:min(4.5rem,8vh)]">
               A studio that makes your brand look as serious as your business.
             </h1>
           </Reveal>
@@ -76,7 +76,7 @@ export default function HomePage() {
             </div>
           </Reveal>
         </div>
-      </section>
+      </HeroPortal>
 
       <div className="rule" />
 

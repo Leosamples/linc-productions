@@ -539,3 +539,49 @@ html[data-motion="paused"] *::after {
 .plate--left { --bx: 18%; --by: 35%; }
 .plate--center { --bx: 50%; --by: 30%; }
 .plate--right { --bx: 82%; --by: 38%; }
+
+/* ── Home hero: portal to Earth (components/HeroPortal.tsx) ──
+   A tall section with a sticky full-screen stage; scroll drives the sequence.
+   The section is pulled up under the sticky nav (--hdr is the nav's height). */
+.hero-portal { position: relative; height: 650vh; margin-top: calc(-1 * var(--hdr, 0px)); }
+.hero-portal-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; background: #020409; }
+.hero-portal-layer { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.6s ease; }
+.hero-portal[data-state="live"] .hero-portal-layer { opacity: 1; }
+/* Before the 3D is ready: the tunnel's opening colours. */
+.hero-portal-fallback {
+  position: absolute; inset: 0;
+  background: radial-gradient(circle at 50% 40%, #1a4fb0, #020409 55%);
+  transition: opacity 0.6s ease;
+}
+.hero-portal[data-state="live"] .hero-portal-fallback { opacity: 0; }
+/* No WebGL: a still of the hero Earth under a gradient. */
+.hero-portal[data-state="fallback"] .hero-portal-fallback {
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(26, 79, 176, 0.35), rgba(2, 4, 9, 0) 60%),
+    url("/images/hero-earth-poster.jpg") center bottom / cover no-repeat,
+    #020409;
+}
+.hero-portal-shade { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 52%, transparent 35%, rgba(2, 4, 9, 0.8)); }
+.hero-portal-bar { position: absolute; left: 0; right: 0; height: 0; background: #000; z-index: 3; pointer-events: none; }
+.hero-portal-copy {
+  position: absolute; inset: 0; z-index: 4;
+  display: flex; align-items: center; justify-content: center;
+  padding-top: var(--hdr, 0px);
+  transform-origin: 50% 55%;
+}
+/* Soft dark wash behind the copy so it stays readable over the tunnel and the Earth. */
+.hero-portal-copy::before {
+  content: ""; position: absolute; left: 50%; top: 55%; width: min(1100px, 120vw); height: min(760px, 95vh);
+  transform: translate(-50%, -50%); pointer-events: none;
+  background: radial-gradient(closest-side, rgba(2, 4, 9, 0.72), rgba(2, 4, 9, 0.45) 55%, rgba(2, 4, 9, 0));
+}
+.hero-portal-copy > * { position: relative; }
+/* Keyboard focus inside the copy always shows it, even mid-sequence. */
+.hero-portal-copy:focus-within { opacity: 1 !important; pointer-events: auto !important; }
+/* Reduced motion and no-WebGL: no pinned scroll, one static frame. */
+.hero-portal[data-state="fallback"] { height: auto; }
+.hero-portal[data-state="fallback"] .hero-portal-stage { position: relative; height: 100svh; min-height: 40rem; }
+@media (prefers-reduced-motion: reduce) {
+  .hero-portal { height: auto; }
+  .hero-portal-stage { position: relative; height: 100svh; min-height: 40rem; }
+}
