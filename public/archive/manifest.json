@@ -56,6 +56,19 @@
   },
   "shots": [
     {
+      "src": "/video/portfolio/roofing-spot-poster.jpg",
+      "thumb": "/video/portfolio/roofing-spot-poster.jpg",
+      "video": "/video/portfolio/roofing-spot.mp4",
+      "preview": "/video/portfolio/roofing-spot-preview.mp4",
+      "title": "Roofing spot",
+      "type": "Commercial",
+      "place": "Residential roofing",
+      "year": "2026",
+      "client": "",
+      "hideClient": true,
+      "note": "A 17-second spot for a roofing company. Storm damage and a fallen tree open it, then a crew replaces the roof on a stone-and-stucco home, and it ends on the team walking toward camera with the contact card."
+    },
+    {
       "src": "/video/portfolio/carpe-diem-promo-poster.jpg",
       "thumb": "/video/portfolio/carpe-diem-promo-poster.jpg",
       "video": "/video/portfolio/carpe-diem-promo.mp4",
