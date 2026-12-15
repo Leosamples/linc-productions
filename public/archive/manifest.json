@@ -56,53 +56,93 @@
   },
   "shots": [
     {
+      "src": "/video/studio/commercial-v2-poster.jpg",
+      "preview": "/video/studio/commercial-v2-preview.mp4",
+      "video": "/video/studio/commercial-v2.mp4",
+      "captions": "/video/studio/commercial-v2.en.vtt",
+      "title": "Commercial Production",
+      "type": "Commercial",
+      "place": "Commercial spot",
+      "note": "Narrative-driven commercials with a clear message at the center. A dramatized story that moves from the family table to the exam room, directed and edited to earn trust and prompt action.",
+      "hideClient": true
+    },
+    {
+      "src": "/video/studio/podcast-v2-poster.jpg",
+      "preview": "/video/studio/podcast-v2-preview.mp4",
+      "video": "/video/studio/podcast-v2.mp4",
+      "captions": "/video/studio/podcast-v2.en.vtt",
+      "title": "Podcast",
+      "type": "Podcast",
+      "place": "Video podcast",
+      "note": "We produce the whole podcast: a styled set, multi-camera coverage, professional audio and an edit with cinematic touches, so every episode looks as good as it sounds.",
+      "hideClient": true
+    },
+    {
+      "src": "/video/studio/aclu-v1-poster.jpg",
+      "preview": "/video/studio/aclu-v1-preview.mp4",
+      "video": "/video/studio/aclu-v1.mp4",
+      "captions": "/video/studio/aclu-v1.en.vtt",
+      "title": "60 Years, In Their Own Words",
+      "type": "Documentary",
+      "place": "Anniversary film",
+      "note": "A documentary-style anniversary film built around on-camera interviews, archival and exterior footage, and a clean, branded edit. We direct the interviews, shape the story and finish it so a long history plays in under five minutes.",
+      "hideClient": true
+    },
+    {
       "src": "/archive/media/night-orbit.jpg",
       "thumb": "",
       "title": "Night Orbit",
       "place": "Cinematic Campaigns",
-      "note": "Opening frame of the Linc Productions hero film: the planet at night, lit from the edge."
+      "note": "Opening frame of the Linc Productions hero film: the planet at night, lit from the edge.",
+      "type": "Photo"
     },
     {
       "src": "/archive/media/first-light.jpg",
       "thumb": "",
       "title": "First Light",
       "place": "Brand Film",
-      "note": "Sunrise breaking over the curve of the Earth. Still from the Linc Productions hero film."
+      "note": "Sunrise breaking over the curve of the Earth. Still from the Linc Productions hero film.",
+      "type": "Photo"
     },
     {
       "src": "/archive/media/horizon.jpg",
       "thumb": "",
       "title": "Horizon",
       "place": "Cinematic Campaigns",
-      "note": "A panoramic cut of the horizon line, built for wide-screen campaign layouts. Still from the Linc Productions hero film."
+      "note": "A panoramic cut of the horizon line, built for wide-screen campaign layouts. Still from the Linc Productions hero film.",
+      "type": "Photo"
     },
     {
       "src": "/archive/media/city-lights.jpg",
       "thumb": "",
       "title": "City Lights",
       "place": "Art Direction",
-      "note": "Coastlines and cities traced in light. Still from the Linc Productions hero film."
+      "note": "Coastlines and cities traced in light. Still from the Linc Productions hero film.",
+      "type": "Photo"
     },
     {
       "src": "/archive/media/the-limb.jpg",
       "thumb": "",
       "title": "The Limb",
       "place": "Art Direction",
-      "note": "The thin blue edge of the atmosphere against open space. Still from the Linc Productions hero film."
+      "note": "The thin blue edge of the atmosphere against open space. Still from the Linc Productions hero film.",
+      "type": "Photo"
     },
     {
       "src": "/archive/media/atmosphere.jpg",
       "thumb": "",
       "title": "Atmosphere",
       "place": "Brand Film",
-      "note": "Glow along the planet's edge, cropped as a square for social formats. Still from the Linc Productions hero film."
+      "note": "Glow along the planet's edge, cropped as a square for social formats. Still from the Linc Productions hero film.",
+      "type": "Photo"
     },
     {
       "src": "/archive/media/return.jpg",
       "thumb": "",
       "title": "Return",
       "place": "Cinematic Campaigns",
-      "note": "Closing frame of the hero film, as the light settles over the horizon."
+      "note": "Closing frame of the hero film, as the light settles over the horizon.",
+      "type": "Photo"
     }
   ]
 }

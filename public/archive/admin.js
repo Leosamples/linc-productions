@@ -207,7 +207,7 @@ function injectStyles() {
     #adm-gate .count { display: block; color: var(--signal); font-size: .75rem; margin-top: .5rem; min-height: 1em; }
     #adm-gate p { color: #ff8a80; font-size: .8rem; min-height: 1.2em; margin: .25rem 0 .5rem; }
     #adm-gate .row { display: flex; justify-content: flex-end; gap: .5rem; }
-    #adm-gate button, #adm-locked { font: 500 .75rem/1 var(--sans); padding: .55rem .9rem; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--paper); background: rgba(5,5,5,.85); }
+    #adm-gate button, #adm-locked { font: 500 .75rem/1 var(--sans); padding: .55rem .9rem; border-radius: 6px; border: 1px solid var(--line-strong); color: var(--paper); background: rgba(5,5,5,.85); }
     #adm-gate button[type=submit] { background: var(--paper); color: var(--ink); border-color: var(--paper); }
     #adm-locked { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); z-index: 70; display: inline-flex; align-items: center; gap: .5rem; cursor: pointer; }
     #adm-locked .dot { width: 7px; height: 7px; border-radius: 99px; background: #ffb547; }
