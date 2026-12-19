@@ -13,10 +13,10 @@ import SunCanvas from "@/components/SunCanvas";
 // The Sun image has a black background; mix-blend-mode: screen makes that
 // black see-through, so only the glowing Sun shows.
 //
-// startAfter: the id of a section that covers the screen with its own
-// background (the home hero). The fade then runs over the scroll *after* that
-// section, so the sections below look as they did before, and the layers
-// aren't loaded until the visitor gets close to them.
+// startAfter: the id of the hero section. The fade then runs over the scroll
+// *after* it, so the sections below look as they did before. The Earth layer is
+// the hero's own planet, so it is always mounted; the Sun loads only when the
+// visitor gets close to it.
 export default function SunScrollBackdrop({ startAfter }: { startAfter?: string } = {}) {
   const { scrollY, scrollYProgress } = useScroll();
   const range = useRef<[number, number] | null>(null);
@@ -61,6 +61,8 @@ export default function SunScrollBackdrop({ startAfter }: { startAfter?: string 
   const sunOpacity = useTransform(progress, [0.3, 0.95], [0, 1]);
   const sunScale = useTransform(progress, [0.3, 0.95], [0.85, 1.1]);
   const sunY = useTransform(progress, [0.3, 0.95], ["12%", "0%"]);
+  // The readability overlay belongs to the sections: none over the hero's planet.
+  const overlayOpacity = useTransform(progress, [0, 0.04], [startAfter ? 0 : 1, 1]);
 
   return (
     <div
@@ -68,13 +70,14 @@ export default function SunScrollBackdrop({ startAfter }: { startAfter?: string 
       className="pointer-events-none fixed inset-0 overflow-hidden bg-ink"
       style={{ zIndex: -1 }}
     >
+      {/* Earth: the page's one planet (the hero's), faded by scroll below the hero.
+          Always mounted: the hero's portal opens onto it. */}
+      <motion.div className="absolute inset-0" style={{ opacity: earthOpacity }}>
+        <HeroBackdrop />
+      </motion.div>
+
       {mounted && (
         <>
-          {/* Earth: the hero's own video layer, faded by scroll */}
-          <motion.div className="absolute inset-0" style={{ opacity: earthOpacity }}>
-            <HeroBackdrop />
-          </motion.div>
-
           {/* Sun: rises from the bottom. Screen blend removes its black background;
               the mask softens the image's square edges so no box can show. */}
           <motion.div
@@ -90,7 +93,7 @@ export default function SunScrollBackdrop({ startAfter }: { startAfter?: string 
       )}
 
       {/* Keeps the copy readable where the Sun is brightest */}
-      <div className="absolute inset-0 bg-gradient-to-t from-[rgba(5,5,5,0.62)] via-[rgba(5,5,5,0.34)] to-transparent" />
+      <motion.div className="absolute inset-0 bg-gradient-to-t from-[rgba(5,5,5,0.62)] via-[rgba(5,5,5,0.34)] to-transparent" style={{ opacity: overlayOpacity }} />
     </div>
   );
 }

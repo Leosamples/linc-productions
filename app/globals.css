@@ -544,7 +544,8 @@ html[data-motion="paused"] *::after {
    A tall section with a sticky full-screen stage; scroll drives the sequence.
    The section is pulled up under the sticky nav (--hdr is the nav's height). */
 .hero-portal { position: relative; height: 650vh; margin-top: calc(-1 * var(--hdr, 0px)); }
-.hero-portal-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; background: #020409; }
+/* Transparent: the page's one Earth (EarthCanvas, fixed behind the page) shows through. */
+.hero-portal-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; }
 .hero-portal-layer { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.6s ease; }
 .hero-portal[data-state="live"] .hero-portal-layer { opacity: 1; }
 /* Before the 3D is ready: the tunnel's opening colours. */
@@ -562,7 +563,6 @@ html[data-motion="paused"] *::after {
     #020409;
 }
 .hero-portal-shade { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 52%, transparent 35%, rgba(2, 4, 9, 0.8)); }
-.hero-portal-bar { position: absolute; left: 0; right: 0; height: 0; background: #000; z-index: 3; pointer-events: none; }
 .hero-portal-copy {
   position: absolute; inset: 0; z-index: 4;
   display: flex; align-items: center; justify-content: center;
@@ -606,3 +606,16 @@ html[data-motion="paused"] *::after {
 }
 .hero-portal[data-state="fallback"] .hero-portal-logo { display: none; }
 @media (prefers-reduced-motion: reduce) { .hero-portal-sweep { display: none; } }
+
+/* The big hero logo fades out once the portal has resolved, so it never peeks at the top. */
+.hero-portal .hero-mark-wrap { transition: opacity 0.6s ease, visibility 0.6s; }
+.hero-portal.after-portal .hero-mark-wrap { opacity: 0; visibility: hidden; }
+
+/* The home page's one Earth (components/EarthCanvas): fixed, full viewport, no box or border. */
+.earth-canvas { position: fixed; inset: 0; display: block; width: 100%; height: 100%; margin: 0; border: 0; }
+.earth-canvas--still { object-fit: cover; object-position: 50% 100%; }
+/* Over the photoreal Earth (after the portal) the copy needs a deeper wash to stay readable. */
+.hero-portal.after-portal .hero-portal-copy::before {
+  width: min(1200px, 130vw); height: min(820px, 150vh);
+  background: radial-gradient(closest-side, rgba(2, 4, 9, 0.88), rgba(2, 4, 9, 0.74) 62%, rgba(2, 4, 9, 0));
+}

@@ -47,7 +47,6 @@ export default function HomePage() {
           </Reveal>
 
           <Reveal delay={0.05}>
-            <p className="label mb-4">Living is not confined</p>
             <h1 className="mx-auto max-w-4xl font-heading text-[2.6rem] text-paper sm:text-6xl md:text-[length:min(4.5rem,8vh)]">
               We Build the Presence Behind the Vision.
             </h1>
@@ -78,8 +77,6 @@ export default function HomePage() {
           </Reveal>
         </div>
       </HeroPortal>
-
-      <div className="rule" />
 
       {/* 2. Editorial numbered list with hairline dividers */}
       <section className="container-edit py-24 md:py-32">
