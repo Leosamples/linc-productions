@@ -619,3 +619,10 @@ html[data-motion="paused"] *::after {
   width: min(1200px, 130vw); height: min(820px, 150vh);
   background: radial-gradient(closest-side, rgba(2, 4, 9, 0.88), rgba(2, 4, 9, 0.74) 62%, rgba(2, 4, 9, 0));
 }
+
+/* Site header: a transparent bar on every route. Readability comes from a very
+   soft shadow on the text, the logo and the menu icon only (no box behind it). */
+.nav-soft { text-shadow: 0 1px 8px rgba(2, 4, 10, 0.6); }
+.nav-soft img { filter: drop-shadow(0 1px 6px rgba(2, 4, 10, 0.55)); }
+.nav-soft button span { box-shadow: 0 0 6px rgba(2, 4, 10, 0.7); }
+.nav-soft .bg-paper { text-shadow: none; }

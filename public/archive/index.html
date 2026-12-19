@@ -67,8 +67,15 @@
   /* The opening: a scroll-scrubbed camera move (or its last frame as a still), full bleed.
      The top edge fades into the stars so it never shows as a line. */
   /* 6vw wider on each side, so the 0.95 scale during the slide never opens bands at the edges. */
-  #ledge, #ledge-still { position: fixed; top: 0; bottom: 0; left: -6vw; right: -6vw; z-index: 1; display: block; width: calc(100% + 12vw); height: 100%; margin: 0; padding: 0; border: 0;
+  /* Height is the small viewport (fallback 100vh), so a phone's address bar showing or hiding never resizes it. */
+  #ledge, #ledge-still, #ledge-idle { position: fixed; top: 0; left: -6vw; right: -6vw; z-index: 1; display: block; width: calc(100% + 12vw); height: 100vh; height: 100svh; margin: 0; padding: 0; border: 0;
     object-fit: cover; object-position: 25% 50%; transform-origin: 30% 62%; background: transparent; will-change: transform; }
+  /* The idle loop of the man, over the scrub video at the very top, with the same size and crop.
+     Its poster sits behind it, so a blocked autoplay shows the still (never a play button). */
+  #ledge-idle { overflow: hidden; background: url(/video/ledge-idle-poster.jpg) 25% 50% / cover no-repeat; opacity: 1; transition: opacity 300ms ease; pointer-events: none; }
+  #ledge-idle.off { opacity: 0; }
+  #ledge-idle[hidden] { display: none; }
+  #ledge-idle video { display: block; width: 100%; height: 100%; object-fit: cover; object-position: inherit; }
   /* Once the slide starts, screen blending lets the near-black areas show the stars, so the limb fades into space.
      (Not during the close-up, where it would wash out the figure.) */
   #ledge.blend, #ledge-still.blend { mix-blend-mode: screen;
@@ -77,15 +84,18 @@
     -webkit-mask-image: radial-gradient(ellipse var(--arc-x, 78%) var(--arc-y, 96%) at 50% 100%, #000 84%, transparent 100%);
     mask-image: radial-gradient(ellipse var(--arc-x, 78%) var(--arc-y, 96%) at 50% 100%, #000 84%, transparent 100%); }
   /* Very wide screens: keep the limb curve in view. */
-  @media (min-aspect-ratio: 2/1) { #ledge, #ledge-still { object-position: 25% 38%; } }
+  @media (min-aspect-ratio: 2/1) { #ledge, #ledge-still, #ledge-idle { object-position: 25% 38%; } #ledge-idle { background-position: 25% 38%; } }
   /* A soft vignette so the copy and HUD stay readable over the opening. */
   #ledge-shade { position: fixed; inset: 0; z-index: 2; pointer-events: none;
     background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(2, 4, 10, 0.55)), linear-gradient(0deg, rgba(2, 4, 10, 0.55), transparent 28%); }
 
   /* ── Header: the site nav, on this static page ── */
   #top { position: fixed; top: 1rem; left: 0; right: 0; z-index: 40; padding: 0 1rem; }
-  /* Transparent bar (as on the home page), with a soft scrim at the top of the screen behind it. */
-  #top::before { content: ""; position: fixed; left: 0; right: 0; top: 0; height: 120px; z-index: -1; pointer-events: none; background: linear-gradient(rgba(2, 4, 10, 0.55), rgba(2, 4, 10, 0)); }
+  /* Transparent bar (as on every page): readability from a very soft shadow on the text, logo and menu icon only. */
+  #top .nav { text-shadow: 0 1px 8px rgba(2, 4, 10, 0.6); }
+  #top .home img { filter: drop-shadow(0 1px 6px rgba(2, 4, 10, 0.55)); }
+  #menu-btn span { box-shadow: 0 0 6px rgba(2, 4, 10, 0.7); }
+  #top .cta { text-shadow: none; }
   .nav { max-width: 80rem; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 1.25rem; border-radius: 12px; border: 0; background: none; box-shadow: none; }
   .home { display: flex; align-items: center; gap: 0.75rem; border-radius: 2px; }
   .home img { height: 2.5rem; width: auto; }
@@ -160,7 +170,7 @@
 
   /* ── List view (and edit mode): an ordinary page ── */
   body.list #stage, body.list #track, body.list #hud, body.list #intro, body.list #progress { display: none; }
-  body.list #ledge, body.list #ledge-still, body.list #ledge-shade { display: none !important; }
+  body.list #ledge, body.list #ledge-still, body.list #ledge-idle, body.list #ledge-shade { display: none !important; }
   #list { position: relative; z-index: 12; max-width: 80rem; margin: 0 auto; padding: calc(var(--hdr) + 4.5rem) 1rem 5rem; }
   #list h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); }
   #list > p { margin-top: 0.75rem; max-width: 36rem; color: rgba(245, 242, 234, 0.82); }
@@ -230,6 +240,7 @@
   <canvas id="stars"></canvas>
   <video id="ledge" muted playsinline preload="auto" poster="/video/portfolio/ledge-poster.jpg" aria-hidden="true"></video>
   <img id="ledge-still" alt="" aria-hidden="true" hidden>
+  <div id="ledge-idle" aria-hidden="true" hidden></div>
   <div id="ledge-shade"></div>
 </div>
 
@@ -826,14 +837,14 @@
   var ledge = $("ledge"), ledgeStill = $("ledge-still"), ledgeShade = $("ledge-shade");
   var ledgeEl = null, ledgeDur = 10, scrubbing = false;
   function useStill() {
-    // Reduced motion, small screens or a video error: the last frame, still, no scrub.
+    // Reduced motion: the scrub video's first frame, still. A video error: its last frame.
     scrubbing = false;
     ledge.pause(); ledge.removeAttribute("src"); ledge.load(); ledge.hidden = true;
-    ledgeStill.src = "/video/portfolio/ledge-last.jpg";
+    ledgeStill.src = reduceMotion ? "/video/portfolio/ledge-poster.jpg" : "/video/portfolio/ledge-last.jpg";
     ledgeStill.hidden = false;
     ledgeEl = ledgeStill; F.last = "";
   }
-  if (!reduceMotion && window.innerWidth >= 700) {
+  if (!reduceMotion) {
     scrubbing = true; ledgeEl = ledge;
     ledge.addEventListener("loadedmetadata", function () { if (isFinite(ledge.duration) && ledge.duration > 0) ledgeDur = ledge.duration; F.last = ""; });
     ledge.addEventListener("error", useStill);
@@ -847,7 +858,48 @@
     window.addEventListener("scroll", prime, { passive: true });
   } else useStill();
 
+  // ── The idle loop: the man on the ledge, looping while the page sits at the very top.
+  // Scrolling fades it out over 300ms and pauses it; the scrub takes over. Back at the top it returns.
+  // Not with reduced motion. If autoplay is blocked, its poster shows instead.
+  var idle = $("ledge-idle"), idleVid = null, idleOn = false, idleTimer = 0, idleBlocked = false;
+  if (!reduceMotion) {
+    idleVid = document.createElement("video");
+    idleVid.muted = true; idleVid.defaultMuted = true; idleVid.loop = true; idleVid.playsInline = true; idleVid.autoplay = true;
+    idleVid.setAttribute("muted", ""); idleVid.setAttribute("playsinline", ""); idleVid.setAttribute("preload", "auto");
+    idleVid.setAttribute("disablepictureinpicture", ""); idleVid.setAttribute("aria-hidden", "true");
+    [["/video/ledge-idle.webm", "video/webm"], ["/video/ledge-idle.mp4", "video/mp4"]].forEach(function (x) {
+      var so = document.createElement("source"); so.src = x[0]; so.type = x[1]; idleVid.appendChild(so);
+    });
+    // No frames (blocked autoplay, an error): hide the element, so only the poster behind it shows.
+    idleVid.style.visibility = "hidden";
+    idleVid.addEventListener("playing", function () { idleBlocked = false; idleVid.style.visibility = ""; });
+    idleVid.addEventListener("error", function () { idleBlocked = true; idleVid.style.visibility = "hidden"; }, true);
+    idle.appendChild(idleVid);
+    idle.hidden = false; idleOn = true;
+  }
+  function idlePlay() {
+    if (!idleVid || paused() || document.hidden) return;
+    var p = idleVid.play();
+    if (p && p.catch) p.catch(function () { idleBlocked = true; idleVid.style.visibility = "hidden"; });
+  }
+  function setIdle(on) {
+    if (!idleVid || on === idleOn) return;
+    idleOn = on; clearTimeout(idleTimer);
+    idle.classList.toggle("off", !on);
+    if (on) idlePlay();
+    else idleTimer = setTimeout(function () { if (!idleOn) idleVid.pause(); }, 300);
+  }
+  if (idleVid) {
+    idlePlay();
+    document.addEventListener("visibilitychange", function () { if (document.hidden) idleVid.pause(); else if (idleOn) idlePlay(); });
+    new MutationObserver(function () { if (paused()) idleVid.pause(); else if (idleOn) idlePlay(); }).observe(root, { attributes: true, attributeFilter: ["data-motion"] });
+  }
+
   function updateLedge() {
+    if (idleVid) {
+      // The first ~0.5% of the opening counts as the top.
+      setIdle((F.intro || 0) <= 0.005 && (F.slide || 0) <= 0);
+    }
     if (!ledgeEl) return;
     var sl = F.slide || 0;
     if (scrubbing && sl < 1) {
@@ -860,6 +912,7 @@
     // Keeps rising: the frame slides out of the bottom (Earth and figure leave fully),
     // with a pointer parallax of at most 6px.
     ledgeEl.style.transform = "translate3d(" + (-F.look.x * 6).toFixed(2) + "px," + (sl * window.innerHeight * 1.12 - F.look.y * 4).toFixed(2) + "px,0) scale(" + (1 - 0.05 * sl).toFixed(4) + ")";
+    if (idleVid) idle.style.transform = ledgeEl.style.transform;
     ledgeShade.style.opacity = String(1 - sl);
     ledgeEl.classList.toggle("blend", sl > 0);
     // The arc eases in over the first quarter of the slide (from far outside the frame), so it never pops.
@@ -1101,7 +1154,7 @@
       return { view: view, filter: filter, frames: F.frames.length, current: F.current,
         playing: F.frames.filter(function (f) { return f.video && !f.video.paused; }).length,
         videos: document.querySelectorAll("#world video").length, s: Math.round(F.cam.s), s1: Math.round(F.s1),
-        D: F.D, intro: F.intro, slide: F.slide, reveal: F.reveal, ledgeTime: ledge.currentTime, ledgeShown: !!ledgeEl && ledgeEl.style.display !== "none", ledgeMode: ledgeEl === ledge ? "video" : "still", shots: SKY.shots.length, satellite: !!SKY.sat };
+        D: F.D, intro: F.intro, slide: F.slide, reveal: F.reveal, ledgeTime: ledge.currentTime, ledgeShown: !!ledgeEl && ledgeEl.style.display !== "none", ledgeMode: ledgeEl === ledge ? "video" : "still", idle: idleVid ? { on: idleOn, playing: !idleVid.paused, blocked: idleBlocked, opacity: getComputedStyle(idle).opacity } : null, shots: SKY.shots.length, satellite: !!SKY.sat };
     }
   };
 
