@@ -68,23 +68,23 @@
      The top edge fades into the stars so it never shows as a line. */
   /* 6vw wider on each side, so the 0.95 scale during the slide never opens bands at the edges. */
   /* Height is the small viewport (fallback 100vh), so a phone's address bar showing or hiding never resizes it. */
-  #ledge, #ledge-still, #ledge-idle { position: fixed; top: 0; left: -6vw; right: -6vw; z-index: 1; display: block; width: calc(100% + 12vw); height: 100vh; height: 100svh; margin: 0; padding: 0; border: 0;
+  #ledge, #ledge-still, #ledge-idle, #ledge-warp { position: fixed; top: 0; left: -6vw; right: -6vw; z-index: 1; display: block; width: calc(100% + 12vw); height: 100vh; height: 100svh; margin: 0; padding: 0; border: 0;
     object-fit: cover; object-position: 25% 50%; transform-origin: 30% 62%; background: transparent; will-change: transform; }
   /* The idle loop of the man, over the scrub video at the very top, with the same size and crop.
      Its poster sits behind it, so a blocked autoplay shows the still (never a play button). */
   #ledge-idle { overflow: hidden; background: url(/video/ledge-idle-poster.jpg) 25% 50% / cover no-repeat; opacity: 1; transition: opacity 300ms ease; pointer-events: none; }
   #ledge-idle.off { opacity: 0; }
-  #ledge-idle[hidden] { display: none; }
+  #ledge-idle[hidden], #ledge-warp[hidden] { display: none; }
   #ledge-idle video { display: block; width: 100%; height: 100%; object-fit: cover; object-position: inherit; }
   /* Once the slide starts, screen blending lets the near-black areas show the stars, so the limb fades into space.
      (Not during the close-up, where it would wash out the figure.) */
-  #ledge.blend, #ledge-still.blend { mix-blend-mode: screen;
+  #ledge.blend, #ledge-still.blend, #ledge-warp.blend { mix-blend-mode: screen;
     /* The last frame's top is Earth, not space, so its edge would cut straight across the
        planet: while it slides, a soft arc (like a horizon) lets it fade into the stars. */
     -webkit-mask-image: radial-gradient(ellipse var(--arc-x, 78%) var(--arc-y, 96%) at 50% 100%, #000 84%, transparent 100%);
     mask-image: radial-gradient(ellipse var(--arc-x, 78%) var(--arc-y, 96%) at 50% 100%, #000 84%, transparent 100%); }
   /* Very wide screens: keep the limb curve in view. */
-  @media (min-aspect-ratio: 2/1) { #ledge, #ledge-still, #ledge-idle { object-position: 25% 38%; } #ledge-idle { background-position: 25% 38%; } }
+  @media (min-aspect-ratio: 2/1) { #ledge, #ledge-still, #ledge-idle, #ledge-warp { object-position: 25% 38%; } #ledge-idle { background-position: 25% 38%; } }
   /* A soft vignette so the copy and HUD stay readable over the opening. */
   #ledge-shade { position: fixed; inset: 0; z-index: 2; pointer-events: none;
     background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(2, 4, 10, 0.55)), linear-gradient(0deg, rgba(2, 4, 10, 0.55), transparent 28%); }
@@ -170,7 +170,7 @@
 
   /* ── List view (and edit mode): an ordinary page ── */
   body.list #stage, body.list #track, body.list #hud, body.list #intro, body.list #progress { display: none; }
-  body.list #ledge, body.list #ledge-still, body.list #ledge-idle, body.list #ledge-shade { display: none !important; }
+  body.list #ledge, body.list #ledge-still, body.list #ledge-idle, body.list #ledge-warp, body.list #ledge-shade { display: none !important; }
   #list { position: relative; z-index: 12; max-width: 80rem; margin: 0 auto; padding: calc(var(--hdr) + 4.5rem) 1rem 5rem; }
   #list h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); }
   #list > p { margin-top: 0.75rem; max-width: 36rem; color: rgba(245, 242, 234, 0.82); }
@@ -239,6 +239,7 @@
 <div id="space" aria-hidden="true">
   <canvas id="stars"></canvas>
   <video id="ledge" muted playsinline preload="auto" poster="/video/portfolio/ledge-poster.jpg" aria-hidden="true"></video>
+  <canvas id="ledge-warp" aria-hidden="true" hidden></canvas>
   <img id="ledge-still" alt="" aria-hidden="true" hidden>
   <div id="ledge-idle" aria-hidden="true" hidden></div>
   <div id="ledge-shade"></div>
@@ -919,7 +920,143 @@
     var k = smooth01(sl / 0.25);
     ledgeEl.style.setProperty("--arc-x", (320 - 242 * k).toFixed(1) + "%");
     ledgeEl.style.setProperty("--arc-y", (320 - 224 * k).toFixed(1) + "%");
+    warpSync();
   }
+
+  // ── The man keeps moving through the scroll ─────────────────────────────
+  // The scrub video's current frame is drawn into a WebGL canvas in the same place
+  // (the video stays as the hidden frame source; the scrub timing is unchanged).
+  // Time-based, so it runs while scrolling and when stopped: his locs float (layered
+  // slow waves, still at the scalp, strongest at the tips) and his feet sway from the
+  // knees, inside feathered ellipses around boxes tracked from the video
+  // (/video/ledge-track.json). Not with reduced motion; if WebGL fails, the plain
+  // scrub video shows as before.
+  var WARP_FS = [
+    "precision highp float;",
+    "uniform sampler2D v;uniform vec2 res,c0,cs;uniform vec4 L,Fb;uniform float aL,aF,T,asp;",
+    "float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}",
+    "float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}",
+    "float ell(vec2 p,vec4 b,float g,float fe){vec2 c=(b.xy+b.zw)*.5;vec2 r=max((b.zw-b.xy)*.5*g,vec2(1e-4));return 1.-smoothstep(1.-fe,1.,length((p-c)/r));}",
+    "void main(){",
+    " vec2 st=vec2(gl_FragCoord.x/res.x,1.-gl_FragCoord.y/res.y);",
+    " vec2 p=c0+st*cs;vec2 off=vec2(0.);float W=6.2831853*T;",
+    " if(aL>0.){float m=ell(p,L,1.22,.5);if(m>0.){",
+    "  float hh=L.w-L.y;float k=clamp((p.y-L.y)/hh,0.,1.);float w=smoothstep(.12,1.,k);",
+    // He faces right in every frame: the locs hang down his back (the box's left side), so his face and chest stay still.
+    "  w*=1.-smoothstep(.42,.78,(p.x-L.x)/max(L.z-L.x,1e-4));",
+    "  vec2 q=(p-L.xy)/hh*vec2(asp,1.);",
+    "  float a1=n(q*2.3)*6.283,a2=n(q*3.7+7.)*6.283,a3=n(q*1.6+3.)*6.283;",
+    "  vec2 d=vec2(.55*sin(W/3.+a1)+.30*sin(W/5.+a2)+.15*sin(W/7.+a3),",
+    "              .35*sin(W/4.+a2+1.)+.25*sin(W/6.+a3+2.));",
+    "  off+=vec2(d.x/asp,d.y)*.025*hh*w*m*aL;}}",
+    " if(aF>0.){float m=ell(p,Fb,1.06,.45);if(m>0.){",
+    "  float hh=Fb.w-Fb.y;float k=clamp((p.y-Fb.y)/hh,0.,1.);",
+    "  float mid=(Fb.x+Fb.z)*.5,bw=Fb.z-Fb.x;float side=smoothstep(mid-.18*bw,mid+.18*bw,p.x);",
+    "  float sw=mix(sin(W/4.),sin(W/4.+3.14159),side);",
+    "  off+=vec2(sw*.015*hh*k/asp,-abs(sw)*.003*hh*k)*m*aF;}}",
+    " gl_FragColor=vec4(texture2D(v,clamp(p-off,0.,1.)).rgb,1.);}"
+  ].join("\n");
+  var WARP = null;
+  function warpInit() {
+    if (reduceMotion || !scrubbing) return;
+    var cv = $("ledge-warp"), g = null;
+    try {
+      g = cv.getContext("webgl", { antialias: false, alpha: false, premultipliedAlpha: false });
+      if (!g) return;
+      var sh = function (t, src) { var o = g.createShader(t); g.shaderSource(o, src); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(o)); return o; };
+      var pr = g.createProgram();
+      g.attachShader(pr, sh(g.VERTEX_SHADER, "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}"));
+      g.attachShader(pr, sh(g.FRAGMENT_SHADER, WARP_FS));
+      g.linkProgram(pr);
+      if (!g.getProgramParameter(pr, g.LINK_STATUS)) throw new Error("link");
+      g.useProgram(pr);
+      g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
+      g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW);
+      var ap = g.getAttribLocation(pr, "p"); g.enableVertexAttribArray(ap); g.vertexAttribPointer(ap, 2, g.FLOAT, false, 0, 0);
+      var tex = g.createTexture(); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, tex);
+      [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]].forEach(function (x) { g.texParameteri(g.TEXTURE_2D, x[0], x[1]); });
+      var U = {}; ["v", "res", "c0", "cs", "L", "Fb", "aL", "aF", "T", "asp"].forEach(function (k) { U[k] = g.getUniformLocation(pr, k); });
+      g.uniform1i(U.v, 0);
+      WARP = { cv: cv, g: g, U: U, track: null, firstFeet: 99, fresh: false, uploaded: false, raf: 0, T: 0, last: 0, on: false, lost: false };
+    } catch (err) { WARP = null; return; }
+    cv.addEventListener("webglcontextlost", function (e) { e.preventDefault(); warpOff(); WARP = null; });
+    var fresh = function () { if (WARP) { WARP.fresh = true; warpKick(); } };
+    ledge.addEventListener("seeked", fresh); ledge.addEventListener("loadeddata", fresh);
+    fetch("/video/ledge-track.json").then(function (r) { return r.json(); }).then(function (j) {
+      if (!WARP) return;
+      WARP.track = j.frames;
+      for (var i = 0; i < j.frames.length; i++) if (j.frames[i].feet) { WARP.firstFeet = j.frames[i].t; break; }
+      warpSync();
+    }).catch(function () { warpOff(); WARP = null; });
+    document.addEventListener("visibilitychange", warpKick);
+  }
+  function warpBox(t, key) {
+    var fr = WARP.track, i = clamp(Math.floor(t / 0.25), 0, fr.length - 1), j = Math.min(i + 1, fr.length - 1);
+    var a = fr[i][key], b = fr[j][key], u = clamp(t / 0.25 - i, 0, 1);
+    if (!a && !b) return null;
+    if (!a) return b; if (!b) return a;
+    return [0, 1, 2, 3].map(function (k) { return a[k] + (b[k] - a[k]) * u; });
+  }
+  function warpOff() {
+    if (!WARP) return;
+    WARP.on = false; WARP.cv.hidden = true; ledge.style.opacity = "";
+    cancelAnimationFrame(WARP.raf); WARP.raf = 0;
+  }
+  // Mirror the video layer's place, motion and blend onto the canvas, and switch over once a frame is in.
+  function warpSync() {
+    if (!WARP || !WARP.track || ledgeEl !== ledge) return;
+    var show = ledge.style.display !== "none" && !document.body.classList.contains("list") && (F.slide || 0) < 1;
+    if (!show) { if (WARP.on) { WARP.cv.hidden = true; ledge.style.opacity = ""; WARP.on = false; } return; }
+    var cv = WARP.cv;
+    cv.style.transform = ledge.style.transform;
+    cv.classList.toggle("blend", ledge.classList.contains("blend"));
+    cv.style.setProperty("--arc-x", ledge.style.getPropertyValue("--arc-x"));
+    cv.style.setProperty("--arc-y", ledge.style.getPropertyValue("--arc-y"));
+    if (!WARP.on) { WARP.on = true; cv.hidden = false; }
+    warpKick();
+  }
+  function warpKick() {
+    if (WARP && WARP.on && !WARP.raf && !document.hidden) { WARP.last = performance.now(); WARP.raf = requestAnimationFrame(warpFrame); }
+  }
+  function warpFrame(now) {
+    var W = WARP; if (!W) return;
+    W.raf = 0;
+    if (!W.on || document.hidden) return;
+    W.raf = requestAnimationFrame(warpFrame);
+    var g = W.g, cv = W.cv, dt = Math.min(0.05, Math.max(0, (now - W.last) / 1000)); W.last = now;
+    if (!paused()) W.T += dt;
+    // Upload the video's frame when it changed (after a seek) or keeps changing.
+    if (ledge.readyState >= 2 && (W.fresh || !W.uploaded)) {
+      try { g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, ledge); W.uploaded = true; W.fresh = false; } catch (err) { warpOff(); WARP = null; return; }
+    }
+    if (!W.uploaded) return;
+    // The canvas covers the video only once it has a frame (no flash of black).
+    if (ledge.style.opacity !== "0") ledge.style.opacity = "0";
+    var dpr = Math.min(window.devicePixelRatio || 1, F.mobile || window.innerWidth < 700 ? 1 : 1.5);
+    var w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; g.viewport(0, 0, w, h); }
+    // object-fit: cover with the layer's object-position, in video coordinates.
+    var vw = ledge.videoWidth || 1280, vh = ledge.videoHeight || 720, va = vw / vh, ea = cv.clientWidth / Math.max(1, cv.clientHeight);
+    var pos = getComputedStyle(cv).objectPosition.split(" "), px = parseFloat(pos[0]) / 100, py = parseFloat(pos[1] || "50%") / 100;
+    if (!isFinite(px)) px = 0.25; if (!isFinite(py)) py = 0.5;
+    var c0x = 0, c0y = 0, csx = 1, csy = 1;
+    if (ea > va) { csy = va / ea; c0y = (1 - csy) * py; } else { csx = ea / va; c0x = (1 - csx) * px; }
+    // Boxes at the video's current time; fade where he is small or leaving the frame.
+    var t = ledge.currentTime || 0, Lb = warpBox(t, "locs"), Fb = warpBox(t, "feet");
+    var edge = function (b) { return b ? clamp(Math.min(b[0], b[1], 1 - b[2], 1 - b[3]) / 0.03, 0, 1) : 0; };
+    var top = Lb ? Lb[1] : Fb ? Fb[1] : 0, bot = Math.max(Lb ? Lb[3] : 0, Fb ? Fb[3] : 0);
+    var size = clamp((bot - top - 0.04) / 0.02, 0, 1), leave = 1 - smooth01(((F.slide || 0) - 0.55) / 0.35);
+    var aL = Lb ? edge(Lb) * size * leave : 0;
+    var aF = Fb ? edge(Fb) * size * leave * clamp((t - W.firstFeet) / 0.5, 0, 1) : 0;
+    var U = W.U;
+    g.uniform2f(U.res, w, h); g.uniform2f(U.c0, c0x, c0y); g.uniform2f(U.cs, csx, csy);
+    g.uniform4f(U.L, Lb ? Lb[0] : 0, Lb ? Lb[1] : 0, Lb ? Lb[2] : 1, Lb ? Lb[3] : 1);
+    g.uniform4f(U.Fb, Fb ? Fb[0] : 0, Fb ? Fb[1] : 0, Fb ? Fb[2] : 1, Fb ? Fb[3] : 1);
+    g.uniform1f(U.aL, aL); g.uniform1f(U.aF, aF); g.uniform1f(U.T, W.T); g.uniform1f(U.asp, va);
+    g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+    W.state = { aL: +aL.toFixed(2), aF: +aF.toFixed(2), t: +t.toFixed(2) };
+  }
+  warpInit();
 
   function setCurrent(n) {
     if (n === F.current) return;
@@ -1154,7 +1291,7 @@
       return { view: view, filter: filter, frames: F.frames.length, current: F.current,
         playing: F.frames.filter(function (f) { return f.video && !f.video.paused; }).length,
         videos: document.querySelectorAll("#world video").length, s: Math.round(F.cam.s), s1: Math.round(F.s1),
-        D: F.D, intro: F.intro, slide: F.slide, reveal: F.reveal, ledgeTime: ledge.currentTime, ledgeShown: !!ledgeEl && ledgeEl.style.display !== "none", ledgeMode: ledgeEl === ledge ? "video" : "still", idle: idleVid ? { on: idleOn, playing: !idleVid.paused, blocked: idleBlocked, opacity: getComputedStyle(idle).opacity } : null, shots: SKY.shots.length, satellite: !!SKY.sat };
+        D: F.D, intro: F.intro, slide: F.slide, reveal: F.reveal, ledgeTime: ledge.currentTime, ledgeShown: !!ledgeEl && ledgeEl.style.display !== "none", ledgeMode: ledgeEl === ledge ? "video" : "still", warp: WARP ? { on: WARP.on, uploaded: WARP.uploaded, state: WARP.state || null, T: +WARP.T.toFixed(2) } : null, idle: idleVid ? { on: idleOn, playing: !idleVid.paused, blocked: idleBlocked, opacity: getComputedStyle(idle).opacity } : null, shots: SKY.shots.length, satellite: !!SKY.sat };
     }
   };
 
