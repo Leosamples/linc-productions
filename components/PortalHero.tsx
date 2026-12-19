@@ -5,84 +5,133 @@ import { isMotionPaused, onMotionChange } from "@/lib/motion";
 import { RESTING_POSE, setEarthPose } from "@/lib/earth-pose";
 
 /**
- * Home hero: scroll into the portal (ported from the approved
- * portal-hero-preview.html, 2026-12-19; its fragment shader is unchanged below).
+ * Home hero: the original portal, reversed (ported from the approved
+ * portal-hero-preview.html, "reversed cut", 2026-12-19; its fragment shader is
+ * unchanged below, including the lines that remap S so the scroll runs backwards).
  *
- * The section is 420vh tall with a sticky full-screen stage. Scroll progress
- * through it drives the shader's S uniform:
- *   0-.12 quiet space; .12-.56 a patch of space bends (gravitational-lens style)
- *   and grows to fill the screen; ~.54 a soft light swell marks the crossing;
- *   .50-.58 into the other sky; .62-.90 the Linc mark arrives; .93-1 chrome sheen.
- * Then the portal crossfades to the page's one rotating NASA Earth
- * (components/EarthCanvas, fixed behind the page, at its resting pose) and the
- * hero copy (children) comes in over it. The rest of the page follows unchanged.
+ * The section is 420vh tall with a sticky full-screen stage. The page opens
+ * inside the portal tunnel; scrolling pulls back out through the mouth and comes
+ * to rest on the portal itself (portal2), with the cursor lens and click ripple
+ * on. No logo in this cut. Then the portal crossfades to the page's one rotating
+ * NASA Earth (components/EarthCanvas, fixed behind the page, at its resting pose)
+ * with the hero copy (children) over it, and the page continues unchanged.
  *
- * Desktop: the cursor bends the patch slightly (smoothed). Touch: no cursor, so
- * the mouse uniform stays centred. DPR is capped at 1.5 (1.0 on touch screens).
+ * Desktop: DPR capped at 1.5, the cursor steers. Phones and touch screens: DPR
+ * 1.0, the approach blur takes 4 samples instead of 8, the 1280px image, and the
+ * preview's slow auto-drift stands in for the cursor; a tap sends the ripple.
  * Rendering stops off screen, in hidden tabs and once the portal has faded out.
  *
- * Reduced motion, no WebGL, or a lost context: a plain starfield still, then a
- * scroll-driven crossfade to the Earth (shorter section). The starfield still is
- * also what shows until the shader's first frame is ready.
+ * Reduced motion, no WebGL or a lost context: portal2 as a still (no tunnel),
+ * then a scroll-driven crossfade to the Earth over a shorter section.
  */
 
-// The Linc chrome mark already in the repo (the preview's linc-mark.png).
-const LOGO_MARK = "/images/hero-mark.png";
+// The approved portal still (portal2), sampled by the shader: 2560px, and 1280px on phones.
+const PORTAL_IMG = "/images/portal/portal2.webp";
+const PORTAL_IMG_PHONE = "/images/portal/portal2-1280.webp";
 const HDR_SCRIPT = `try{var h=document.querySelector("header");if(h)document.documentElement.style.setProperty("--hdr",h.offsetHeight+"px")}catch(e){}`;
 
 const VS = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
 
-// Fragment shader: ported from portal-hero-preview.html unchanged.
+// Fragment shader: ported from portal-hero-preview.html (reversed cut) unchanged,
+// including the Sx/rawS/#define lines that reverse the scroll.
 const FS = `precision highp float;
 uniform vec2 res,mouse;uniform vec3 rip;uniform float T,S,imgAsp,logoAsp;uniform sampler2D img,logo;
+float Sx;float rawS(){return S;}
+#define S Sx
 #define PI 3.14159265
 const vec2 P=vec2(.5,.505);const vec2 AX=vec2(.125,.37);
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 vec2 cover(vec2 u){float sa=res.x/res.y;vec2 s=sa>imgAsp?vec2(1.,imgAsp/sa):vec2(sa/imgAsp,1.);return .5+(u-.5)*s;}
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+vec3 samp(vec2 uv,float spin){
+ vec2 d=(uv-P)/AX;float rn=length(d);
+ float sw=smoothstep(1.05,0.,rn);
+ d=rot(sw*sw*(T*.22+spin))*d;
+ float rimM=exp(-pow((rn-1.)/.07,2.));
+ vec2 nz=vec2(n(d*7.+T*1.3),n(d*7.+9.+T*1.1))-.5;
+ vec3 col=texture2D(img,P+d*AX+nz*.006*rimM*(1.+S*3.)).rgb;
+ float fl=n(normalize(d+1e-5)*3.+vec2(T*9.,0.));
+ col+=col*rimM*fl*1.1;
+ col+=vec3(.45,.7,1.)*exp(-rn*3.5)*(.08+.06*sin(T*1.6));
+ return col;}
+vec3 tun(vec2 q,float travel){
+ float r=length(q);vec2 dir=q/(r+1e-4);
+ float v=.20/(r+.04)+travel;
+ vec3 acc=vec3(0.);
+ for(int i=0;i<2;i++){float o=float(i)*.5;
+  float rn=.12+.8*abs(fract(v*.16+o)*2.-1.);
+  vec2 dd=rot(v*.28+T*.08+o*3.)*dir;
+  acc+=texture2D(img,P+AX*rn*dd).rgb;}
+ acc*=.5;
+ vec3 c=pow(acc,vec3(1.25))*(.20+1.9*exp(-r*2.7));
+ c+=vec3(.25,.55,1.)*pow(.5+.5*sin(v*8.),14.)*.35*smoothstep(.05,.5,r);
+ c+=vec3(.5,.75,1.)*pow(n(dir*4.+vec2(v*.6,0.)),4.)*.5*(1.-exp(-r*3.));
+ c=mix(vec3(.55,.75,1.)*(.5+.4*exp(-r*5.)),c,smoothstep(.0,.16,r));
+ return c;}
 vec3 stars(vec2 uv,float sc,float seed){
  vec2 g=uv*sc;vec2 id=floor(g);vec2 f=fract(g)-.5;float r=h(id+seed);
  vec2 o=vec2(h(id*1.7+seed)-.5,h(id*2.3+seed)-.5)*.7;float d=length(f-o);
  float tw=.6+.4*sin(T*(1.+r*3.)+r*40.);
  return mix(vec3(.7,.8,1.),vec3(1.,.85,.65),h(id+9.1))*smoothstep(.07+.05*r,0.,d)*step(.88,r)*tw;}
-// space you can barely see bending: the portal is felt, not drawn
-vec3 sky(vec2 p,float seed,vec3 tint){
- vec3 c=vec3(.004,.007,.016);
- c+=tint*pow(n(p*1.3+seed),3.)*.10;
- c+=tint*pow(n(p*3.1+seed*2.),4.)*.05;
- c+=stars(p+.5,9.,1.+seed)+stars(p*1.02+.5,19.,5.+seed)*.8+stars(p*1.05+.5,41.,9.+seed)*.6;
- return c;}
+float streaks(vec2 sd,float amt,float ph){
+ float ra=atan(sd.y,sd.x),rl=length(sd);float cells=240.;
+ float cell=floor((ra+PI)/(2.*PI)*cells);float fa=fract((ra+PI)/(2.*PI)*cells)-.5;
+ float rnd=h(vec2(cell,3.));float f=fract(rnd*7.+ph);float rp=f*f*1.5;float len=.03+.5*amt*f;
+ float lat=fa*(2.*PI/cells)*rl;
+ return exp(-pow(lat/.0011,2.))*smoothstep(rp-len,rp,rl)*step(rl,rp)*step(.5,rnd)*amt;}
 void main(){
- vec2 su=gl_FragCoord.xy/res;float asp=res.x/res.y;
- vec2 m=(mouse-.5)*.04;
- float push=1.+.12*smoothstep(0.,.6,S);
- vec2 p=(su-.5)*vec2(asp,1.)/push;
- vec2 d=p-m;float r=length(d);
- float R=mix(.05,1.9,pow(smoothstep(.12,.56,S),1.6));
- float k=R*R/(r*r+R*R);
- vec2 bent=p+d*k*.9;
- float inside=smoothstep(R*1.02,R*.78,r+(n(normalize(d+1e-5)*3.+T*.2)-.5)*R*.12);
- vec3 A=sky(bent,0.,vec3(.35,.5,.9));
- vec2 q=m+d*(.55+.45*min(r/R,1.));
- vec3 B=sky(q*.8+vec2(3.1,1.7),13.,vec3(.55,.45,.8));
- float through=smoothstep(.50,.58,S);
- vec3 col=mix(A,B,max(inside,through));
- float edge=exp(-pow((r-R)/(.02+R*.04),2.))*(1.-through)*smoothstep(.05,.2,S);
- col+=vec3(.5,.7,1.)*edge*.06*n(normalize(d+1e-5)*6.+T*.3);
- float cross=exp(-pow((S-.54)/.035,2.));
- col+=vec3(.55,.7,1.)*cross*.28*(1.-r*.4);
- float logoP=smoothstep(.62,.9,S);float settle=smoothstep(.93,1.,S);
- float sc=mix(.55,1.,smoothstep(0.,1.,logoP));float lh=.21*sc;
- vec2 lu=(p-m*.5)/vec2(lh*logoAsp,lh)+.5;
- vec4 lg=texture2D(logo,lu);float lin=step(0.,lu.x)*step(lu.x,1.)*step(0.,lu.y)*step(lu.y,1.);lg.a*=lin*logoP;
- float sheen=exp(-pow((lu.x+lu.y*.35-fract(T*.22)*2.4+.5)/.07,2.))*.45*settle;
- col=mix(col,lg.rgb+sheen,lg.a);
- col+=vec3(.25,.5,.9)*exp(-pow(length(p/vec2(.34,.2)),2.)*1.6)*logoP*.12;
- col=col/(1.+col*.4)*1.3;
- col*=1.-.5*smoothstep(.4,1.1,length((su-.5)*vec2(asp,1.)));
- col+=(h(gl_FragCoord.xy+T*60.)-.5)*.04;
- gl_FragColor=vec4(clamp(col,0.,1.),1.);}`;
+ Sx=.52*(1.-rawS());
+ vec2 su=gl_FragCoord.xy/res;float asp=res.x/res.y;vec2 m=mouse-.5;
+ float pA=clamp(S/.30,0.,1.);float zi=pow(pA,1.7);float zoomA=exp(zi*log(4.6));
+ float tb=smoothstep(.22,.34,S);
+ float x=clamp((S-.28)/.62,0.,1.);float travel=40.*x*x*(3.-2.*x);float speed=clamp(6.*x*(1.-x),0.,1.);
+ float closeP=smoothstep(.70,.93,S);float logoP=smoothstep(.62,.93,S);float settle=smoothstep(.95,1.,S);
+ vec2 dm=su-mouse;dm.x*=asp;float dd=dot(dm,dm);
+ vec2 su2=su+(su-mouse)*.045*exp(-dd*22.)*(1.-tb);
+ vec2 rv=(su-rip.xy)*vec2(asp,1.);float rd=length(rv);float band=rip.z>=0.?exp(-pow((rd-rip.z*.6)/.045,2.))*exp(-rip.z*1.3):0.;
+ su2+=normalize(rv+1e-5)*band*.018/vec2(asp,1.);
+ vec3 col=vec3(0.);
+ vec2 vp=m*.10*(1.-closeP*.9);
+ vec2 sd=(su-.5-vp)*vec2(asp,1.);float rl=length(sd);
+ vec3 ca=vec3(0.);
+ if(tb<1.){
+  vec2 ci=cover(su2-m*.012*(1.+zi*2.));float bl=.10*zi;vec3 acc=vec3(0.);
+  for(int k=0;k<8;k++){float f=float(k)/7.;acc+=samp(P+(ci-P)/(zoomA*(1.+bl*f)),S*10.);}
+  ca=acc/8.;
+  ca+=vec3(.6,.8,1.)*streaks((su-.5)*vec2(asp,1.),zi*smoothstep(.15,.6,pA),zi*5.)*.7;
+  ca+=vec3(.55,.8,1.)*band*.35;
+  ca*=1.-.5*smoothstep(.55,1.25,length((su-.5)*vec2(asp,1.)))*(.4+.6*zi);
+ }
+ vec3 ct=vec3(0.);
+ if(tb>0.){
+  vec2 q=rot(sin(T*.35)*.03+S*2.2)*sd;
+  float ab=.012*speed;
+  vec3 tc=vec3(tun(q*(1.-ab),travel).r,tun(q,travel).g,tun(q*(1.+ab),travel).b);
+  tc*=1.-.4*smoothstep(.45,1.1,rl);
+  tc+=vec3(.6,.8,1.)*streaks(sd,speed*.9,travel*.35)*.5;
+  float Rt=mix(1.35,0.,closeP*closeP*(3.-2.*closeP));
+  float inT=smoothstep(Rt+.02,Rt-.03,rl);
+  vec3 sp=vec3(.002,.004,.012)+stars(sd+.5+vec2(T*.002,0.),9.,1.)+stars(sd*1.02+.5,19.,5.)*.9+stars(sd*1.05+.5,41.,9.)*.7;
+  sp+=vec3(.6,.8,1.)*streaks(sd,speed*.5,travel*.2)*.5;
+  float ring=exp(-pow((rl-Rt)/.035,2.))*closeP*(1.-smoothstep(.9,.99,S))*1.6;
+  ct=mix(sp,tc,inT)+vec3(.7,.88,1.)*ring;
+  ct+=vec3(.4,.7,1.)*exp(-rl*mix(5.,12.,closeP))*(.05+.35*logoP)*(1.-settle*.5);
+  float sc=mix(.10,1.,smoothstep(0.,1.,logoP));float lh=.21*sc;
+  vec2 lu=(sd-vp*.15)/vec2(lh*logoAsp,lh)+.5;
+  vec4 lg=texture2D(logo,lu);float lin=step(0.,lu.x)*step(lu.x,1.)*step(0.,lu.y)*step(lu.y,1.);lg.a*=lin*smoothstep(.12,.5,logoP);
+  vec3 lc=mix(lg.rgb,vec3(.85,.94,1.),(1.-settle)*.85);
+  float sheen=exp(-pow((lu.x+lu.y*.35-fract(T*.22)*2.4+.5)/.07,2.))*.55*settle;
+  ct=mix(ct,lc+sheen,lg.a);
+  ct+=vec3(.25,.55,1.)*exp(-pow(length(sd/vec2(.34,.2)),2.)*1.6)*logoP*(.2+.06*sin(T*1.5))*settle;
+ }
+ col=mix(ca,ct,tb);
+ col+=(h(gl_FragCoord.xy+T*60.)-.5)*.028;
+ gl_FragColor=vec4(clamp(col,0.,1.),1.);
+}`;
+
+// Phones: the approach blur loop takes 4 samples instead of 8 (the only change).
+const FS_PHONE = FS.replace("for(int k=0;k<8;k++){float f=float(k)/7.;", "for(int k=0;k<4;k++){float f=float(k)/3.;").replace("ca=acc/8.;", "ca=acc/4.;");
 
 const UNIFORMS = ["res", "mouse", "rip", "T", "S", "imgAsp", "logoAsp", "img", "logo"] as const;
 
@@ -93,47 +142,16 @@ const sm = (a: number, b: number, x: number) => {
 };
 
 // Where each part happens, as a fraction of the hero's scroll.
-const SHADER_END = 0.86; // the shader's S runs 0 -> 1 over [0, SHADER_END]
-const FADE = [0.86, 0.95] as const; // portal -> Earth crossfade
-const COPY = [0.9, 0.99] as const; // the hero copy comes in over the Earth
-// Still mode (reduced motion, no WebGL): starfield -> Earth over a shorter section.
-const STILL_FADE = [0.1, 0.55] as const;
-const STILL_COPY = [0.4, 0.8] as const;
-
-/** A plain starfield still: deterministic dots on near-black, drawn once per size. */
-function drawStarfield(cv: HTMLCanvasElement) {
-  const d = Math.min(window.devicePixelRatio || 1, 2);
-  const w = cv.clientWidth, h = cv.clientHeight;
-  if (!w || !h) return;
-  cv.width = Math.round(w * d);
-  cv.height = Math.round(h * d);
-  const x = cv.getContext("2d");
-  if (!x) return;
-  x.setTransform(d, 0, 0, d, 0, 0);
-  x.fillStyle = "#02040a";
-  x.fillRect(0, 0, w, h);
-  let s = 7;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  const count = Math.round((w * h) / 2600);
-  for (let i = 0; i < count; i++) {
-    const px = rnd() * w, py = rnd() * h, b = rnd(), tint = rnd();
-    x.globalAlpha = 0.25 + 0.7 * b * b;
-    x.fillStyle = tint > 0.85 ? "#ffe2c4" : tint < 0.3 ? "#c4d4ff" : "#e8eeff";
-    const z = b > 0.96 ? 1.8 : b > 0.75 ? 1.2 : 0.8;
-    x.fillRect(px, py, z, z);
-  }
-  x.globalAlpha = 1;
-  // The same soft edge darkening as the shader's frame.
-  const g = x.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.hypot(w, h) * 0.55);
-  g.addColorStop(0, "rgba(2,4,10,0)");
-  g.addColorStop(1, "rgba(2,4,10,0.55)");
-  x.fillStyle = g;
-  x.fillRect(0, 0, w, h);
-}
+const SHADER_END = 0.72; // the shader's raw S runs 0 -> 1 over [0, SHADER_END]; then it rests on portal2
+const FADE = [0.84, 0.94] as const; // portal -> Earth crossfade
+const COPY = [0.88, 0.98] as const; // the hero copy comes in over the Earth
+// Still mode (reduced motion, no WebGL): portal2 -> Earth over a shorter section.
+const STILL_FADE = [0.15, 0.6] as const;
+const STILL_COPY = [0.45, 0.85] as const;
 
 export default function PortalHero({ children }: { children: ReactNode }) {
   const sectionRef = useRef<HTMLElement>(null);
-  const stillRef = useRef<HTMLCanvasElement>(null);
+  const stillRef = useRef<HTMLDivElement>(null);
   const glRef = useRef<HTMLCanvasElement>(null);
   const copyRef = useRef<HTMLDivElement>(null);
   const cueRef = useRef<HTMLDivElement>(null);
@@ -145,6 +163,7 @@ export default function PortalHero({ children }: { children: ReactNode }) {
     const cue = cueRef.current!;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const touch = window.matchMedia("(hover: none)").matches || window.matchMedia("(pointer: coarse)").matches;
+    const phone = touch || window.matchMedia("(max-width: 767px)").matches;
     let disposed = false;
     let paused = isMotionPaused();
     let visible = true;
@@ -152,6 +171,7 @@ export default function PortalHero({ children }: { children: ReactNode }) {
     let gl: WebGLRenderingContext | null = null;
     let U: Record<string, WebGLUniformLocation | null> = {};
     let firstFrame = false;
+    let imgReady = false;
     let tm: [number, number] = [0.5, 0.5], mm: [number, number] = [0.5, 0.5];
     let rip: [number, number, number] = [0.5, 0.5, -1], clickT = -1;
     let T = 0, lastNow = performance.now();
@@ -183,11 +203,11 @@ export default function PortalHero({ children }: { children: ReactNode }) {
     // Opacity of the portal (GL or still), the stage's dark floor and the copy.
     const applyScroll = (t: number) => {
       const isStill = mode() !== "live";
-      const fade = isStill ? 1 - sm(STILL_FADE[0], STILL_FADE[1], t) : 1 - sm(FADE[0], FADE[1], t);
-      const co = isStill ? sm(STILL_COPY[0], STILL_COPY[1], t) : sm(COPY[0], COPY[1], t);
+      const fade = isStill && mode() === "still" ? 1 - sm(STILL_FADE[0], STILL_FADE[1], t) : 1 - sm(FADE[0], FADE[1], t);
+      const co = isStill && mode() === "still" ? sm(STILL_COPY[0], STILL_COPY[1], t) : sm(COPY[0], COPY[1], t);
       if (isStill) still.style.opacity = String(fade);
       else {
-        // Live: the shader (opaque) replaces the still, then fades to the Earth.
+        // Live: the shader (opaque) replaces the placeholder, then fades to the Earth.
         still.style.opacity = "0";
         if (glRef.current) glRef.current.style.opacity = String(fade);
       }
@@ -196,7 +216,7 @@ export default function PortalHero({ children }: { children: ReactNode }) {
       copy.style.opacity = String(co);
       copy.style.transform = `translateY(${((1 - co) * 20).toFixed(1)}px)${fit < 1 ? ` scale(${fit})` : ""}`;
       copy.style.pointerEvents = co > 0.05 ? "" : "none";
-      cue.style.opacity = (isStill ? t : t / SHADER_END) > 0.02 ? "0" : "1";
+      cue.style.opacity = (mode() === "still" ? t : t / SHADER_END) > 0.02 ? "0" : "1";
       return fade;
     };
 
@@ -209,32 +229,29 @@ export default function PortalHero({ children }: { children: ReactNode }) {
       if (gl) gl.getExtension("WEBGL_lose_context")?.loseContext();
       gl = null;
       measure();
-      drawStarfield(still);
       applyScroll(progress());
       window.addEventListener("scroll", onStillScroll, { passive: true });
     };
 
-    const resizeStill = () => {
+    const onResize = () => {
       measure();
-      if (mode() !== "live" || !firstFrame) drawStarfield(still);
       applyScroll(progress());
     };
 
-    // The starfield still shows first, whatever happens next.
     measure();
-    drawStarfield(still);
     applyScroll(progress());
-    window.addEventListener("resize", resizeStill);
+    window.addEventListener("resize", onResize);
 
     if (reduce) {
       toStill();
       return () => {
         disposed = true;
-        window.removeEventListener("resize", resizeStill);
+        window.removeEventListener("resize", onResize);
         window.removeEventListener("scroll", onStillScroll);
       };
     }
 
+    const t0 = performance.now();
     const frame = (now: number) => {
       raf = 0;
       if (disposed || !gl || !visible || document.hidden) return;
@@ -246,15 +263,21 @@ export default function PortalHero({ children }: { children: ReactNode }) {
       const dt = Math.min(0.05, Math.max(0, (now - lastNow) / 1000));
       lastNow = now;
       if (!paused) T += dt;
+      // The portal image is sampled everywhere: wait for it before the first frame.
+      if (!imgReady) return;
       const cv = glRef.current!;
-      const dpr = Math.min(window.devicePixelRatio || 1, touch ? 1 : 1.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, phone ? 1 : 1.5);
       const w = (cv.clientWidth * dpr) | 0, hh = (cv.clientHeight * dpr) | 0;
       if (cv.width !== w || cv.height !== hh) {
         cv.width = w;
         cv.height = hh;
         gl.viewport(0, 0, w, hh);
       }
-      // Touch: no cursor, so the mouse uniform stays centred.
+      // No cursor: the preview's slow drift steers instead.
+      if (touch) {
+        const s = (now - t0) / 1000;
+        tm = [0.5 + 0.18 * Math.sin(s * 0.21), 0.5 + 0.12 * Math.sin(s * 0.17 + 1)];
+      }
       mm = [mm[0] + (tm[0] - mm[0]) * 0.08, mm[1] + (tm[1] - mm[1]) * 0.08];
       rip[2] = clickT < 0 ? -1 : (now - clickT) / 1000;
       if (rip[2] > 3) rip[2] = -1;
@@ -282,9 +305,11 @@ export default function PortalHero({ children }: { children: ReactNode }) {
       tm = [e.clientX / window.innerWidth, 1 - e.clientY / window.innerHeight];
       kick();
     };
+    // A click (or a tap) sends the ripple.
     const onDown = (e: PointerEvent) => {
       rip = [e.clientX / window.innerWidth, 1 - e.clientY / window.innerHeight, 0];
       clickT = performance.now();
+      kick();
     };
     const onVis = () => kick();
     const offMotion = onMotionChange((v) => {
@@ -303,7 +328,7 @@ export default function PortalHero({ children }: { children: ReactNode }) {
     };
     cv.addEventListener("webglcontextlost", lost);
 
-    // Start the GPU work after first paint, so the copy and nav come first.
+    // Start the GPU work after first paint, so the nav comes first.
     const start = () => {
       if (disposed) return;
       try {
@@ -320,7 +345,7 @@ export default function PortalHero({ children }: { children: ReactNode }) {
         const pr = g.createProgram();
         if (!pr) throw new Error("program");
         g.attachShader(pr, sh(g.VERTEX_SHADER, VS));
-        g.attachShader(pr, sh(g.FRAGMENT_SHADER, FS));
+        g.attachShader(pr, sh(g.FRAGMENT_SHADER, phone ? FS_PHONE : FS));
         g.linkProgram(pr);
         if (!g.getProgramParameter(pr, g.LINK_STATUS)) throw new Error("link");
         g.useProgram(pr);
@@ -343,24 +368,28 @@ export default function PortalHero({ children }: { children: ReactNode }) {
           g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 1, 1, 0, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
           return t;
         };
-        // Unit 0 (img): the shader no longer samples the portal still, so it stays a 1x1 texture.
-        tex(0);
-        const logoTex = tex(1);
+        const imgTex = tex(0);
+        // Unit 1 (logo): no logo in this cut (logoP stays 0), so it stays a 1x1 empty texture.
+        tex(1);
         g.uniform1i(U.img, 0);
         g.uniform1i(U.logo, 1);
-        g.uniform1f(U.imgAsp, 1);
-        g.uniform1f(U.logoAsp, 480 / 274);
+        g.uniform1f(U.imgAsp, 2560 / 1446);
+        g.uniform1f(U.logoAsp, 1);
         const im = new Image();
         im.decoding = "async";
         im.onload = () => {
           if (disposed || !gl) return;
-          gl.activeTexture(gl.TEXTURE1);
-          gl.bindTexture(gl.TEXTURE_2D, logoTex);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, imgTex);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
-          gl.uniform1f(U.logoAsp, im.width / im.height);
+          gl.uniform1f(U.imgAsp, im.width / im.height);
+          imgReady = true;
           kick();
         };
-        im.src = LOGO_MARK;
+        im.onerror = () => {
+          if (!disposed) toStill();
+        };
+        im.src = phone ? PORTAL_IMG_PHONE : PORTAL_IMG;
         gl = g;
       } catch {
         toStill();
@@ -386,7 +415,7 @@ export default function PortalHero({ children }: { children: ReactNode }) {
       cancelAnimationFrame(raf);
       io.disconnect();
       offMotion();
-      window.removeEventListener("resize", resizeStill);
+      window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onStillScroll);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerdown", onDown);
@@ -405,8 +434,8 @@ export default function PortalHero({ children }: { children: ReactNode }) {
       {/* Sets the nav height before first paint so the stage starts under the nav with no shift. */}
       <script dangerouslySetInnerHTML={{ __html: HDR_SCRIPT }} />
       <div className="portal-hero-stage">
-        {/* The starfield still: shown until the shader is ready, and kept for reduced motion or no WebGL. */}
-        <canvas ref={stillRef} aria-hidden className="portal-hero-layer" />
+        {/* Until the shader is ready: the tunnel's colours. Reduced motion or no WebGL: portal2 as a still. */}
+        <div ref={stillRef} aria-hidden className="portal-hero-layer portal-hero-still" />
         <canvas ref={glRef} aria-hidden className="portal-hero-layer portal-hero-gl" />
         <div ref={copyRef} className="hero-portal-copy" style={{ opacity: 0 }}>
           {children}
