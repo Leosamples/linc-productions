@@ -68,15 +68,25 @@
      The top edge fades into the stars so it never shows as a line. */
   /* 6vw wider on each side, so the 0.95 scale during the slide never opens bands at the edges. */
   #ledge, #ledge-still { position: fixed; top: 0; bottom: 0; left: -6vw; right: -6vw; z-index: 1; display: block; width: calc(100% + 12vw); height: 100%; margin: 0; padding: 0; border: 0;
-    object-fit: cover; object-position: 25% 50%; transform-origin: 30% 62%; background: #02040a; will-change: transform;
-    -webkit-mask-image: linear-gradient(transparent, #000 11%); mask-image: linear-gradient(transparent, #000 11%); }
+    object-fit: cover; object-position: 25% 50%; transform-origin: 30% 62%; background: transparent; will-change: transform; }
+  /* Once the slide starts, screen blending lets the near-black areas show the stars, so the limb fades into space.
+     (Not during the close-up, where it would wash out the figure.) */
+  #ledge.blend, #ledge-still.blend { mix-blend-mode: screen;
+    /* The last frame's top is Earth, not space, so its edge would cut straight across the
+       planet: while it slides, a soft arc (like a horizon) lets it fade into the stars. */
+    -webkit-mask-image: radial-gradient(ellipse var(--arc-x, 78%) var(--arc-y, 96%) at 50% 100%, #000 84%, transparent 100%);
+    mask-image: radial-gradient(ellipse var(--arc-x, 78%) var(--arc-y, 96%) at 50% 100%, #000 84%, transparent 100%); }
+  /* Very wide screens: keep the limb curve in view. */
+  @media (min-aspect-ratio: 2/1) { #ledge, #ledge-still { object-position: 25% 38%; } }
   /* A soft vignette so the copy and HUD stay readable over the opening. */
   #ledge-shade { position: fixed; inset: 0; z-index: 2; pointer-events: none;
     background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(2, 4, 10, 0.55)), linear-gradient(0deg, rgba(2, 4, 10, 0.55), transparent 28%); }
 
   /* ── Header: the site nav, on this static page ── */
   #top { position: fixed; top: 1rem; left: 0; right: 0; z-index: 40; padding: 0 1rem; }
-  .nav { max-width: 80rem; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 1.25rem; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(0, 0, 0, 0.6); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
+  /* Transparent bar (as on the home page), with a soft scrim at the top of the screen behind it. */
+  #top::before { content: ""; position: fixed; left: 0; right: 0; top: 0; height: 120px; z-index: -1; pointer-events: none; background: linear-gradient(rgba(2, 4, 10, 0.55), rgba(2, 4, 10, 0)); }
+  .nav { max-width: 80rem; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 1.25rem; border-radius: 12px; border: 0; background: none; box-shadow: none; }
   .home { display: flex; align-items: center; gap: 0.75rem; border-radius: 2px; }
   .home img { height: 2.5rem; width: auto; }
   .home span { font: 500 0.875rem/1 var(--logo); letter-spacing: 0.08em; color: var(--paper); }
@@ -468,7 +478,7 @@
   // The opening, in path units of F.D: the camera move (scrubbed) over 0 to 1.3,
   // the slide (Earth and figure drop out of frame) over 1.3 to 2.3, and the
   // project frames reveal from halfway through the slide.
-  var INTRO_END = 1.3, SLIDE_END = 2.3, REVEAL_FROM = 1.8, REVEAL_TO = 2.25, OPEN = 2.6;
+  var INTRO_END = 1.3, SLIDE_END = 2.3, REVEAL_FROM = INTRO_END, REVEAL_TO = INTRO_END + 0.4 * (SLIDE_END - INTRO_END), OPEN = 2.0;
   function rnd(i, k) { var x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }
   // A smooth curve: a sum of slow sines, so the path bends left/right and rises/falls.
   function pathX(s) { return F.ampX * (Math.sin(s / (F.FW * 6.2)) + 0.35 * Math.sin(s / (F.FW * 2.9) + 1.3)); }
@@ -563,7 +573,9 @@
     });
     F.chapters.forEach(function (c) {
       c.el.style.fontSize = (FW * 0.04).toFixed(2) + "px";
-      c.el.style.transform = "translate3d(" + pathX(c.s).toFixed(1) + "px," + (pathY(c.s) - FW * (F.mobile ? 0.36 : 0.34)).toFixed(1) + "px," + (-c.s).toFixed(1) + "px) translate(-50%,-50%)";
+      c.x = pathX(c.s); c.baseY = pathY(c.s) - FW * (F.mobile ? 0.36 : 0.34); c.y = null;
+      c.h = c.el.offsetHeight || FW * 0.25;
+      setChapterY(c, c.baseY);
     });
     // The flight ends with the last project ahead, at a comfortable distance.
     F.s1 = Math.max(F.D, (F.frames.length ? F.frames[F.frames.length - 1].s : 0) - F.D * 1.15);
@@ -572,6 +584,20 @@
     F.last = "";
   }
 
+  function setChapterY(c, y) {
+    if (c.y !== null && Math.abs(c.y - y) < 0.5) return;
+    c.y = y;
+    c.el.style.transform = "translate3d(" + c.x.toFixed(1) + "px," + y.toFixed(1) + "px," + (-c.s).toFixed(1) + "px) translate(-50%,-50%)";
+  }
+  // Chapter titles stay at least max(190px, 24vh) from the top of the screen (clear of the
+  // header and the filter bar): lower one in space when its projected top would be higher.
+  function clampChapter(c, s, cx, cy, yaw) {
+    var H = window.innerHeight, thr = Math.max(190, H * 0.24) + 8; // + a margin for the camera's small pitch
+    var depth = (c.s - s) * Math.cos(yaw) + (c.x - cx) * Math.sin(yaw);
+    if (depth <= 1) return;
+    var minY = cy + (thr - H * 0.52) * depth / F.P + c.h / 2;
+    setChapterY(c, Math.max(c.baseY, minY));
+  }
   function progressS() {
     var max = Math.max(1, root.scrollHeight - window.innerHeight);
     return clamp(window.scrollY / max, 0, 1) * F.s1;
@@ -642,7 +668,7 @@
     STARS = [];
     for (var i = 0; i < n; i++) {
       STARS.push({ x: (Math.random() - 0.5) * F.FW * 9, y: (Math.random() - 0.5) * F.FW * 6, s: F.cam.s - F.D + Math.random() * span,
-        a: 0.3 + Math.random() * 0.7, tw: 0.6 + Math.random() * 1.8, ph: Math.random() * 6.28, warm: Math.random() < 0.12, r: 0.5 + Math.random() * 1.1 });
+        a: 0.3 + Math.random() * 0.7, tw: 0.6 + Math.random() * 1.8, ph: Math.random() * 6.28, tint: (function (k) { return k < 0.1 ? "#ffe2c4" : k < 0.2 ? "#d4e3ff" : k < 0.24 ? "#fff1d6" : "#eef2fa"; })(Math.random()), r: 0.5 + Math.random() * 1.1 });
     }
   }
   function drawStars(cx, cy, yaw, pitch, T) {
@@ -668,10 +694,62 @@
       if (al < 0.03) continue;
       var r = Math.max(1, st.r * clamp(P / depth, 0.8, 2.4));
       sx.globalAlpha = al;
-      sx.fillStyle = st.warm ? "#ffe2c4" : "#eef2fa";
+      sx.fillStyle = st.tint;
       sx.fillRect(px, py, r, r);
     }
     sx.globalAlpha = 1;
+    drawSkyLife(W, H, still);
+  }
+
+  // Shooting stars every 3 to 7 s (1.2 to 2.2 s long, fading tails, mostly down and
+  // to the left; about one in four sends a second 300 to 700 ms later) and a faint,
+  // slow satellite every 40 to 70 s that blinks softly. Subtle and low contrast,
+  // on the star canvas behind the frames and text. Off with Pause motion or reduced motion.
+  var SKY = { shots: [], queue: [], nextShot: 0, sat: null, nextSat: 0, last: 0 };
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function launchShot(W, H, now) {
+    var ang = rand(2.35, 2.75); // down and to the left, each at a slightly different angle
+    var len = rand(0.22, 0.38) * Math.min(W, 1600);
+    SKY.shots.push({ x: rand(0.15, 1.05) * W, y: rand(-0.02, 0.55) * H, dx: Math.cos(ang), dy: Math.sin(ang), dist: len * 2.2, tail: len * 0.45, t0: now, dur: rand(1.2, 2.2) });
+  }
+  function drawSkyLife(W, H, still) {
+    var now = performance.now() / 1000;
+    if (still) { SKY.shots = []; SKY.queue = []; SKY.sat = null; SKY.nextShot = now + rand(3, 7); SKY.nextSat = now + rand(40, 70); return; }
+    if (!SKY.nextShot) { SKY.nextShot = now + rand(3, 7); SKY.nextSat = now + rand(40, 70); }
+    if (now >= SKY.nextShot) {
+      launchShot(W, H, now);
+      if (Math.random() < 0.25) SKY.queue.push(now + rand(0.3, 0.7));
+      SKY.nextShot = now + rand(3, 7);
+    }
+    SKY.queue = SKY.queue.filter(function (t) { if (now >= t) { launchShot(W, H, now); return false; } return true; });
+    for (var i = SKY.shots.length - 1; i >= 0; i--) {
+      var q = SKY.shots[i], k = (now - q.t0) / q.dur;
+      if (k >= 1) { SKY.shots.splice(i, 1); continue; }
+      var hx = q.x + q.dx * q.dist * k, hy = q.y + q.dy * q.dist * k;
+      var fade = Math.min(1, k * 6) * (1 - k);
+      var tx = hx - q.dx * q.tail, ty = hy - q.dy * q.tail;
+      var g = sx.createLinearGradient(hx, hy, tx, ty);
+      g.addColorStop(0, "rgba(255,255,255," + (0.5 * fade).toFixed(3) + ")");
+      g.addColorStop(0.35, "rgba(200,220,255," + (0.18 * fade).toFixed(3) + ")");
+      g.addColorStop(1, "rgba(200,220,255,0)");
+      sx.strokeStyle = g; sx.lineWidth = 1.2; sx.lineCap = "round";
+      sx.beginPath(); sx.moveTo(hx, hy); sx.lineTo(tx, ty); sx.stroke();
+    }
+    if (!SKY.sat && now >= SKY.nextSat) {
+      var ltr = Math.random() < 0.5;
+      SKY.sat = { x0: ltr ? -0.05 * W : 1.05 * W, x1: ltr ? 1.05 * W : -0.05 * W, y0: rand(0.12, 0.45) * H, y1: rand(0.1, 0.5) * H, t0: now, dur: rand(28, 40) };
+    }
+    if (SKY.sat) {
+      var sa = SKY.sat, ks = (now - sa.t0) / sa.dur;
+      if (ks >= 1) { SKY.sat = null; SKY.nextSat = now + rand(40, 70); }
+      else {
+        var blink = 0.55 + 0.45 * Math.sin(now * 2.4);
+        sx.globalAlpha = 0.32 * blink * Math.min(1, ks * 8, (1 - ks) * 8);
+        sx.fillStyle = "#e8eefa";
+        sx.fillRect(sa.x0 + (sa.x1 - sa.x0) * ks, sa.y0 + (sa.y1 - sa.y0) * ks, 1.6, 1.6);
+        sx.globalAlpha = 1;
+      }
+    }
   }
 
   // ── The frame loop ────────────────────────────────────────────────────
@@ -720,6 +798,7 @@
         // Chapter titles drift past: in from the fog, out before they get close.
         var o = depth <= F.D * 1.05 ? 0 : depth < F.D * 1.5 ? (depth - F.D * 1.05) / (F.D * 0.45) : depth >= F.D * 2.6 ? 0 : depth > F.D * 2 ? (F.D * 2.6 - depth) / (F.D * 0.6) : 1;
         o = Math.round(o * F.reveal * 100) / 100;
+        if (o > 0) clampChapter(c, s, cx, cy, yaw);
         if (o !== c.o) { c.o = o; c.el.style.opacity = o; c.el.classList.toggle("gone", o === 0); }
       });
       // The opening: the camera move plays with the scroll, then keeps rising until
@@ -782,6 +861,11 @@
     // with a pointer parallax of at most 6px.
     ledgeEl.style.transform = "translate3d(" + (-F.look.x * 6).toFixed(2) + "px," + (sl * window.innerHeight * 1.12 - F.look.y * 4).toFixed(2) + "px,0) scale(" + (1 - 0.05 * sl).toFixed(4) + ")";
     ledgeShade.style.opacity = String(1 - sl);
+    ledgeEl.classList.toggle("blend", sl > 0);
+    // The arc eases in over the first quarter of the slide (from far outside the frame), so it never pops.
+    var k = smooth01(sl / 0.25);
+    ledgeEl.style.setProperty("--arc-x", (320 - 242 * k).toFixed(1) + "%");
+    ledgeEl.style.setProperty("--arc-y", (320 - 224 * k).toFixed(1) + "%");
   }
 
   function setCurrent(n) {
@@ -1017,7 +1101,7 @@
       return { view: view, filter: filter, frames: F.frames.length, current: F.current,
         playing: F.frames.filter(function (f) { return f.video && !f.video.paused; }).length,
         videos: document.querySelectorAll("#world video").length, s: Math.round(F.cam.s), s1: Math.round(F.s1),
-        D: F.D, intro: F.intro, slide: F.slide, reveal: F.reveal, ledgeTime: ledge.currentTime, ledgeShown: !!ledgeEl && ledgeEl.style.display !== "none", ledgeMode: ledgeEl === ledge ? "video" : "still" };
+        D: F.D, intro: F.intro, slide: F.slide, reveal: F.reveal, ledgeTime: ledge.currentTime, ledgeShown: !!ledgeEl && ledgeEl.style.display !== "none", ledgeMode: ledgeEl === ledge ? "video" : "still", shots: SKY.shots.length, satellite: !!SKY.sat };
     }
   };
 

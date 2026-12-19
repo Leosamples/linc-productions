@@ -16,6 +16,9 @@ const LINKS = [
 export default function NavBar() {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  // Home page only: no background, border, shadow or blur on the bar, with a
+  // soft top scrim behind it instead. Every other route keeps the solid bar.
+  const home = pathname === "/";
 
   useEffect(() => {
     setOpen(false);
@@ -23,8 +26,15 @@ export default function NavBar() {
 
   return (
     <header className="sticky top-4 z-50 px-4">
+      {home && (
+        <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[120px] bg-gradient-to-b from-[rgba(2,4,10,0.55)] to-transparent" />
+      )}
       <div className="container-edit">
-        <div className="flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-black/60 px-5 py-3 shadow-[0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-xl">
+        <div
+          className={`flex items-center justify-between gap-4 rounded-xl px-5 py-3 ${
+            home ? "" : "border border-white/10 bg-black/60 shadow-[0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-xl"
+          }`}
+        >
           <Link href="/" className="flex items-center gap-3 focus-ring rounded-sm">
             <Image src="/images/logo-mark.png" alt="" width={680} height={390} priority className="h-8 w-auto md:h-10" />
             <span className="font-logo text-sm tracking-[0.08em] text-paper">
