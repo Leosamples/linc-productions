@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import Reveal from "@/components/Reveal";
 import SunScrollBackdrop from "@/components/SunScrollBackdrop";
-import PortalHero from "@/components/PortalHero";
+import HeroPortal from "@/components/HeroPortal";
 import ShootingStars from "@/components/ShootingStars";
 import StarField from "@/components/StarField";
 
@@ -30,8 +30,8 @@ export default function HomePage() {
       <SunScrollBackdrop startAfter="hero-portal" />
       <StarField />
       <ShootingStars fullscreen />
-      {/* 1. Hero: scroll into the portal, then the Earth, with the hero copy over it */}
-      <PortalHero>
+      {/* 1. Hero: scroll-driven portal to Earth, with the hero copy over it */}
+      <HeroPortal>
         <div className="container-edit relative py-6 text-center [text-shadow:0_2px_24px_rgba(0,0,0,0.55)]">
           <Reveal>
             <div className="hero-mark-wrap mb-10 flex justify-center">
@@ -76,7 +76,7 @@ export default function HomePage() {
             </div>
           </Reveal>
         </div>
-      </PortalHero>
+      </HeroPortal>
 
       {/* 2. Editorial numbered list with hairline dividers */}
       <section className="container-edit py-24 md:py-32">
