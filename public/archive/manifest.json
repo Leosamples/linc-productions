@@ -20,11 +20,6 @@
         "action": "grid"
       },
       {
-        "label": "Studio",
-        "action": "link",
-        "href": "/studio"
-      },
-      {
         "label": "Services",
         "action": "link",
         "href": "/services"

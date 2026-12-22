@@ -18,7 +18,6 @@ export default function Footer() {
         <div>
           <div className="text-sm text-paper">Pages</div>
           <ul className="mt-3 space-y-1 text-sm text-muted">
-            <li><Link className="tap hover:text-paper focus-ring rounded-sm" href="/studio">Studio</Link></li>
             <li><Link className="tap hover:text-paper focus-ring rounded-sm" href="/services">Services</Link></li>
             <li><Link className="tap hover:text-paper focus-ring rounded-sm" href="/portfolio">Portfolio</Link></li>
           </ul>
@@ -28,7 +27,7 @@ export default function Footer() {
           <div className="text-sm text-paper">Clients</div>
           <ul className="mt-3 space-y-1 text-sm text-muted">
             <li><Link className="tap hover:text-paper focus-ring rounded-sm" href="/linc-os">Linc OS</Link></li>
-            <li><Link className="tap hover:text-paper focus-ring rounded-sm" href="/portal">Client Portal</Link></li>
+            <li><Link className="tap hover:text-paper focus-ring rounded-sm" href="/linc-os">Client workspace</Link></li>
             <li><Link className="tap hover:text-paper focus-ring rounded-sm" href="/strategy">Strategy Session</Link></li>
           </ul>
         </div>

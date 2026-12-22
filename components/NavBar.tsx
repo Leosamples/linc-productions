@@ -6,11 +6,9 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
-  { href: "/studio", label: "Studio" },
   { href: "/services", label: "Services" },
   { href: "/portfolio", label: "Portfolio" },
-  { href: "/linc-os", label: "Linc OS" },
-  { href: "/portal", label: "Portal" },
+  { href: "/linc-os", label: "Client workspace" },
 ];
 
 export default function NavBar() {
