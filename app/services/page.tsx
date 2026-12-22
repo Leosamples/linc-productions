@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import MarsStage from "@/components/MarsStage";
 import { STOPS } from "@/components/servicesData";
+import ServicesList from "@/components/ServicesList";
 import Plate from "@/components/Plate";
 
 export const metadata: Metadata = {
@@ -12,38 +12,21 @@ export const metadata: Metadata = {
 
 export default function ServicesPage() {
   return (
-    <>
-      <MarsStage stops={STOPS} />
-      <section className="relative isolate">
-<Plate variant="mid" bloom="left" />
-<div id="all-services" className="container-edit py-24 md:py-32">
-        <h2 className="max-w-3xl font-heading text-4xl text-paper md:text-5xl">Here is what each service includes.</h2>
-        <ol className="mt-14 border-t border-line">
-          {STOPS.map((s, n) => (
-            <li key={s.id} className="grid gap-3 border-b border-line py-8 md:grid-cols-[4rem_minmax(0,1fr)_minmax(0,1fr)] md:gap-8">
-              <span className="section-no">{String(n + 1).padStart(2, "0")}</span>
-              <div>
-                <h3 className="font-heading text-2xl text-paper md:text-3xl">{s.title}</h3>
-                <p className="mt-3 max-w-md text-paper/80">{s.desc}</p>
-              </div>
-              <ul className="space-y-1.5 text-paper/80 md:pt-1">
-                {s.includes.map((x) => (
-                  <li key={x}>{x}</li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ol>
-        <div className="mt-12">
-          <Link
-            href="/strategy"
-            className="focus-ring inline-block rounded-md bg-paper px-7 py-3 text-sm font-semibold text-ink"
-          >
+    <section className="relative isolate">
+      <Plate variant="mid" bloom="left" />
+      <div className="container-edit py-24 md:py-32">
+        <p className="text-xs uppercase tracking-[0.18em] text-paper/55">Services</p>
+        <h1 className="mt-4 max-w-[30ch] font-heading text-3xl leading-tight text-paper md:text-4xl">
+          Six ways we work with you. Open any one to see what it includes.
+        </h1>
+        <ServicesList stops={STOPS} />
+        <div className="mt-14 flex flex-wrap items-center gap-5">
+          <Link href="/strategy" className="focus-ring inline-block rounded-md bg-paper px-7 py-3 text-sm font-semibold text-ink">
             Book a strategy session
           </Link>
+          <span className="text-sm text-paper/60">Not sure which fits? Start there.</span>
         </div>
       </div>
-</section>
-    </>
+    </section>
   );
 }

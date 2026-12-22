@@ -17,8 +17,8 @@ export default function NotFound() {
         <Link href="/" className="focus-ring rounded-md border border-chrome/40 px-7 py-3 text-sm text-paper hover:border-accent hover:text-accent">
           Back to home
         </Link>
-        <Link href="/studio" className="focus-ring rounded-md border border-white/15 px-7 py-3 text-sm text-paper hover:border-accent hover:text-accent">
-          See the studio
+        <Link href="/portfolio" className="focus-ring rounded-md border border-white/15 px-7 py-3 text-sm text-paper hover:border-accent hover:text-accent">
+          See the portfolio
         </Link>
       </div>
     </div>

@@ -16,6 +16,13 @@ const nextConfig = {
       { source: "/portfolio/photos", destination: "/archive/index.html" },
     ];
   },
+  // /studio was folded into /portfolio, and /portal into /linc-os.
+  async redirects() {
+    return [
+      { source: "/studio", destination: "/portfolio", permanent: true },
+      { source: "/portal", destination: "/linc-os", permanent: true },
+    ];
+  },
   // Any portfolio URL carrying ?admin is never indexed.
   async headers() {
     const noindex = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
